@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 310 124" fill="none">
+  <defs>
+    <linearGradient id="a" x1="195" y1="85" x2="265" y2="16" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8467fb"/><stop offset="1" stop-color="#baaaff"/>
+    </linearGradient>
+    <linearGradient id="b" x1="180" y1="75" x2="242" y2="18" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#b9a9ff"/><stop offset="1" stop-color="#e1daff"/>
+    </linearGradient>
+    <path id="star" d="M0-9Q1-1 8 0Q1 1 0 9Q-1 1-8 0Q-1-1 0-9Z"/>
+  </defs>
+  <path d="M4 79C72 127 157 48 109 45C65 42 112 142 203 67" stroke="#af9af8" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="5 6"/>
+  <path d="M163 46L272 13L206 64Z" fill="url(#b)"/>
+  <path d="M206 64L272 13L211 90Z" fill="#7655e4"/>
+  <path d="M211 90L217 71L235 76Z" fill="#5532c7"/>
+  <path d="M216 66L272 13L256 88Z" fill="url(#a)"/>
+  <use href="#star" x="155" y="27" fill="#a78afa"/>
+  <use href="#star" x="286" y="71" fill="#8c6aff"/>
+  <use href="#star" transform="translate(75 64) scale(.65)" fill="#bdaafa"/>
+  <circle cx="278" cy="88" r="2.5" fill="#cfbfff"/>
+  <circle cx="136" cy="54" r="2" fill="#a58bfa"/>
+</svg>

@@ -1,0 +1,62 @@
+import { useState } from "react";
+import { Mail, SquareCheckBig, CircleHelp, X } from "lucide-react";
+import { EmailReviewPage } from "./pages/EmailReviewPage";
+import { TodayBriefingPage } from "./pages/TodayBriefingPage";
+import { APP_ROUTES, type AppRoute } from "./routes";
+import { AppStoreProvider, useAppStore } from "./store/appStore";
+
+function AppShell() {
+  const [route, setRoute] = useState<AppRoute>("review");
+  const { tasks } = useAppStore();
+  const openTasks = tasks.filter(t => !t.completed).length;
+  return (
+    <>
+      <header className="bg-white border-b border-line">
+        <div className="container-width topbar">
+          <div className="flex items-center gap-2.5 text-[23px] font-bold tracking-tight">
+            <img src="/nexora.svg" width="34" height="34" alt="" />
+            Nexora
+          </div>
+          <nav className="flex h-full gap-7" aria-label="Workspace">
+            {APP_ROUTES.map(({ id, label }) => (
+              <button key={id} className="nav-link" aria-current={route === id ? "page" : undefined}
+                onClick={() => setRoute(id)}>
+                {id === "review" ? <Mail size={18} /> : <SquareCheckBig size={18} />}
+                {label}
+                {id === "today" && openTasks > 0 && <span className="count">{openTasks}</span>}
+              </button>
+            ))}
+          </nav>
+          <div className="flex items-center gap-5 justify-self-end">
+            <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
+              <span className="size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-50" />
+              Local mode
+            </span>
+            <div className="h-5 border-l border-line" />
+            <button popoverTarget="help" aria-label="Help" className="icon-button"><CircleHelp size={21} /></button>
+            <div popover="auto" id="help" className="popover-box">
+              <div className="heading mb-3">How to review an email
+                <button popoverTarget="help" aria-label="Close help" className="icon-button ml-auto"><X size={18}/></button>
+              </div>
+              Paste an English email and choose Analyze email. Expand a suggestion to see its source.
+              Check the tasks you want and add them to My tasks.
+              <p className="mt-3">Local rules can miss requests and dates. Added tasks include their source sentences and last until the API restarts.</p>
+            </div>
+          </div>
+        </div>
+      </header>
+      <main className="container-width">
+        <div hidden={route !== "review"}>
+          <EmailReviewPage onViewTasks={() => setRoute("today")} />
+        </div>
+        {route === "today" && <TodayBriefingPage onReview={() => setRoute("review")} />}
+      </main>
+    </>
+  );
+}
+
+export function App() {
+  return <AppStoreProvider><AppShell /></AppStoreProvider>;
+}
+
+export default App;

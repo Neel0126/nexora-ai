@@ -4,10 +4,10 @@ Use JSON and the prefix `/api/v1`. FastAPI generates [interactive documentation]
 
 ## POST /api/v1/emails/review
 
-The only request field is `body`, a string of 1–20,000 characters after trimming whitespace.
+The required `body` is a string of 1–20,000 characters after trimming whitespace. Optional `source_type` is `paste` (default) or `email`. Optional `source_message_id` gives the message a stable identity across retries. Omit it to use a content digest. IDs have 1–160 ASCII letters, digits or characters from `._:@+-`. Unknown request fields are rejected. The server determines the user independently.
 
 ```json
-{"body":"Please send the slides by Thursday. Can you confirm attendance?"}
+{"body":"Please send the slides by Thursday. Can you confirm attendance?","source_message_id":"paste-42"}
 ```
 
 A successful review returns HTTP 200 and `Cache-Control: no-store`.
@@ -19,27 +19,33 @@ A successful review returns HTTP 200 and `Cache-Control: no-store`.
     {
       "title": "Send the slides",
       "source_sentence": "Please send the slides by Thursday.",
-      "deadline_text": "by Thursday"
+      "deadline_text": "by Thursday",
+      "source_type": "paste",
+      "source_message_id": "paste-42",
+      "suggestion_id": "ad4300214994aaa49a7a0bfd4fed33259bf84391597c4929d4333d8b208105b0"
     },
     {
       "title": "Confirm attendance",
       "source_sentence": "Can you confirm attendance?",
-      "deadline_text": null
+      "deadline_text": null,
+      "source_type": "paste",
+      "source_message_id": "paste-42",
+      "suggestion_id": "b0b3def89c69f780bb0ac1481d8c143277dd389ebec06ea2e4b663b4e47cf20f"
     }
   ],
   "method": "local-rules"
 }
 ```
 
-An informational message returns an empty array. The API preserves the first recognized phrase such as today, tomorrow, a weekday or an ISO date. It makes no time zone conversion or date inference. The legacy `POST /api/email/review` accepts and returns the same shapes. Reviewing never creates a task.
+An informational message returns an empty array. The local provider considers up to 100 request candidates. Dates and times belong to individual clauses. If a clause lacks a recognized deadline or contains competing dates, `deadline_text` is null. Whitespace in the deadline may be normalized. The source sentence preserves line breaks. It makes no time zone conversion or date inference. The legacy `POST /api/email/review` accepts and returns the same shapes. Reviewing never creates a task.
 
 ## Task endpoints
 
 | Method and path | Input | Success |
 | --- | --- | --- |
-| POST /tasks | A suggestion object, or a title with optional source, deadline and review flag | 201 with a task. Repeating the same source for the same user returns the existing task. |
+| POST /tasks | One complete suggestion, or a manual title with optional source, deadline and review flag | 201 with a task. Resubmitting an existing confirmation returns the current task for that owner. |
 | GET /tasks | None | 200 with a task array |
-| PATCH /tasks/{id} | Any subset of title, deadline_text, needs_deadline_review and completed | 200 with the updated task. Null fields are ignored. |
+| PATCH /tasks/{id} | At least one of title, deadline_text, needs_deadline_review and completed | 200 with the updated task. Only deadline_text may be explicitly null. Clearing it sets the review flag unless supplied separately. |
 | DELETE /tasks/{id} | None | 204 with no body |
 | GET /briefing/today | Optional local_date query in YYYY-MM-DD | 200 with local_date, headline, events, tasks and warnings |
 
@@ -51,10 +57,28 @@ Example task response
   "title": "Confirm attendance",
   "source_sentence": "Can you confirm attendance?",
   "deadline_text": null,
+  "source_type": "paste",
+  "source_message_id": "paste-42",
+  "suggestion_id": "b0b3def89c69f780bb0ac1481d8c143277dd389ebec06ea2e4b663b4e47cf20f",
   "needs_deadline_review": true,
   "completed": false,
   "created_at": "2026-01-15T10:00:00Z"
 }
 ```
 
-The [schema](database.md) specifies field bounds. Invalid requests return HTTP 422 with a `detail` array of validation errors. Unknown task IDs return HTTP 404 with `{"detail":"Task not found"}`. Do not log request bodies or validation details containing pasted text. The health check at `GET /health` reports the active repository driver.
+Titles are 1–300 characters, source sentences 1–20,000 and deadlines 1–120 when present. Flags are strict JSON booleans. The default create source is `manual`. For paste and email tasks the source sentence is required. Never send a user ID. See [storage and retries](database.md) for confirmation keys and legacy handling.
+
+## Status and errors
+
+All API responses include `Cache-Control: no-store`. `GET /health` reports storage mode outside the API prefix. `GET /api/v1/auth/status` reports disconnected Google OAuth. `GET /api/v1/calendar/events` returns 503. The briefing returns all owned tasks, an empty events array and a calendar warning.
+
+| HTTP status | Meaning |
+| --- | --- |
+| 401 | No development identity is available. OAuth is pending. |
+| 403 | Origin rejected for a write |
+| 404 | Task missing or outside the caller's scope |
+| 422 | Invalid fields or malformed JSON. The response is `{"detail":"Invalid request"}`. |
+| 500 | Unexpected error with a generic message |
+| 503 | Provider unavailable, invalid provider output or disconnected calendar |
+
+Avoid logging request bodies, provider output or personal task content. The default local server accepts the Vite origins on port 5173 and does not enable credentialed CORS.

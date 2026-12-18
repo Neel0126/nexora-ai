@@ -5,27 +5,31 @@ import { apiClient } from "../services/api";
 import { useAppStore } from "../store/appStore";
 
 export function TodayBriefingPage({ onReview }: { onReview: () => void }) {
-  const { tasks, setTasks } = useAppStore();
+  const { tasks, putTask, refresh } = useAppStore();
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<string | null>(null);
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     const date = new Date().toLocaleDateString("sv-SE");
-    apiClient.getTodayBriefing(date)
-      .then(data => { if (active) setTasks(data.tasks); })
-      .catch(() => { if (active) setError(true); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [setTasks]);
+    setLoading(true);
+    setError(false);
+    refresh(signal, date)
+      .catch(() => { if (!signal.aborted) setError(true); })
+      .finally(() => { if (!signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [refresh, attempt]);
 
   async function toggle(id: string, completed: boolean) {
     setUpdating(id);
     setError(false);
     try {
       const updated = await apiClient.toggleTask(id, completed);
-      setTasks(current => current.map(t => t.id === id ? updated : t));
+      putTask(updated);
     } catch {
       setError(true);
     } finally {
@@ -36,7 +40,7 @@ export function TodayBriefingPage({ onReview }: { onReview: () => void }) {
   return (
     <>
       <div className="intro">
-        <div><h1>My tasks</h1><p>Tasks stay here until the local server restarts.</p></div>
+        <div><h1>My tasks</h1><p>Tasks last until the local server restarts. Calendar is not connected.</p></div>
       </div>
       <section className="panel">
         <div className="panel-heading">
@@ -45,13 +49,13 @@ export function TodayBriefingPage({ onReview }: { onReview: () => void }) {
           </h2>
           <button className="link flex items-center gap-2" onClick={onReview}><Mail size={16} /> Review email</button>
         </div>
-        {error && <p role="alert" className="text-red-700">Couldn’t sync tasks. Check the local API and retry.</p>}
+        {error && <p role="alert" className="text-red-700">Couldn’t sync tasks. Check the local API. <button className="link" onClick={() => setAttempt(a => a + 1)}>Retry</button></p>}
         {!loading && !tasks.length && !error && (
           <div className="empty"><ListChecks/><h3>No tasks yet</h3>
             <button className="link" onClick={onReview}>Review an email to add tasks</button>
           </div>
         )}
-        {loading && <p className="text-muted">Loading tasks…</p>}
+        {loading && <p role="status" className="text-muted">Loading tasks…</p>}
         <ul className="grid gap-3">
           {tasks.map(task => (
             <li key={task.id} className="suggestion flex items-center justify-between gap-3">

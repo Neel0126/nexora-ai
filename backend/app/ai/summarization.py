@@ -1,11 +1,11 @@
 """Rule-based and AI-assisted email summarization."""
 
-from app.schemas.email import Suggestion
+from app.schemas.email import Candidate
 
 
 def summarize_sentences(
     sentences: list[str],
-    suggestions: list[Suggestion],
+    suggestions: list[Candidate],
     max_length: int = 400,
 ) -> str:
     """Build a concise summary from leading content and top extracted requests."""

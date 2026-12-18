@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, ListChecks, LoaderCircle, Plus } from "lucide-react";
+import { confirmationKey, saveSelected, selection } from "../services/review";
 import { apiClient } from "../services/api";
 import { useAppStore } from "../store/appStore";
 import type { Suggestion } from "../types";
@@ -8,6 +9,7 @@ interface SuggestionListProps {
   suggestions: Suggestion[];
   onViewTasks: () => void;
   saving: boolean;
+  reviewing: boolean;
   setSaving: (value: boolean) => void;
 }
 
@@ -51,27 +53,26 @@ function SuggestionRow({ item, checked, saved, disabled, onChange }: {
   );
 }
 
-export function SuggestionList({ suggestions, onViewTasks, saving, setSaving }: SuggestionListProps) {
-  const { tasks, setTasks } = useAppStore();
+export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, setSaving }: SuggestionListProps) {
+  const { tasks, putTask } = useAppStore();
+  const submitting = useRef(false);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [error, setError] = useState(false);
-  const saved = new Set(tasks.map(t => t.source_sentence));
-  const available = suggestions.filter(item => !saved.has(item.source_sentence));
-  const selected = available.filter(item => !excluded.includes(item.source_sentence));
+  const { saved, available, selected } = selection(suggestions, tasks, excluded);
   const all = selected.length === available.length;
   const added = suggestions.length - available.length;
 
   async function confirm() {
+    if (submitting.current || reviewing || !selected.length) return;
+    submitting.current = true;
     setError(false);
     setSaving(true);
     try {
-      for (const item of selected) {
-        const task = await apiClient.createTask(item);
-        setTasks(current => current.some(t => t.id === task.id) ? current : [...current, task]);
-      }
+      await saveSelected(selected, apiClient.createTask, putTask);
     } catch {
       setError(true);
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   }
@@ -83,13 +84,13 @@ export function SuggestionList({ suggestions, onViewTasks, saving, setSaving }: 
           <span className="count">{suggestions.length}</span>
         </h2>
         {available.length > 0 && <button className="link" disabled={saving}
-          onClick={() => setExcluded(all ? available.map(s => s.source_sentence) : [])}>
+          onClick={() => setExcluded(all ? available.map(confirmationKey) : [])}>
           {all ? "Deselect all" : "Select all"}
         </button>}
       </div>
-      <ul className="suggestions">
+      <ul className="suggestions" aria-label="Suggested tasks">
         {suggestions.map(item => {
-          const key = item.source_sentence;
+          const key = confirmationKey(item);
           const checked = !excluded.includes(key);
           return <SuggestionRow key={key} item={item} saved={saved.has(key)} checked={checked}
             disabled={saving} onChange={() => setExcluded(checked ? [...excluded, key] : excluded.filter(s => s !== key))} />;
@@ -100,11 +101,14 @@ export function SuggestionList({ suggestions, onViewTasks, saving, setSaving }: 
         {added} added · View my tasks →
       </button>}
       {available.length > 0 ?
-        <button className="primary secondary" disabled={saving || !selected.length} onClick={confirm}>
+        <button className="primary secondary" disabled={saving || reviewing || !selected.length} onClick={confirm}>
           {saving ? <LoaderCircle className="animate-spin" /> : <Plus />}
           {saving ? "Adding…" : "Add to my tasks (" + selected.length + ")"}
         </button> :
-        <button className="primary secondary" onClick={onViewTasks}><Check /> Added · View my tasks</button>}
+        <button className="primary secondary" onClick={event => {
+          // A fast response can change the action between the clicks of a double-click.
+          if (event.detail < 2) onViewTasks();
+        }}><Check /> Added · View my tasks</button>}
     </>
   );
 }

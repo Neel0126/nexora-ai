@@ -42,6 +42,9 @@ class ApiV1SmokeTests(unittest.TestCase):
         suggestion = review["suggestions"][0]
         self.assertEqual(suggestion, {
             "title": "Send the folder",
+            "source_type": "paste",
+            "source_message_id": "aab97d72ffcac599a63dadb6b2e8b271611362a119637c7dda7ccd6b85d567e5",
+            "suggestion_id": "c28e5ff0a1be70c24ee3ef23d7c0035ec501e4218b87d8c2a1b749840795cd22",
             "deadline_text": "by tomorrow",
             "source_sentence": "Could you please send the folder by tomorrow?",
         })
@@ -67,6 +70,18 @@ class ApiV1SmokeTests(unittest.TestCase):
         auth = self.client.get("/api/v1/auth/status")
         self.assertEqual(auth.status_code, 200)
         self.assertFalse(auth.json()["connected"])
+
+    def test_documented_json_examples_match_the_api(self):
+        path = Path(__file__).resolve().parents[2] / "docs/api.md"
+        blocks = path.read_text(encoding="utf-8").split("```json\n")[1:]
+        payload, review, saved = [json.loads(block.split("```")[0]) for block in blocks]
+        result = self.client.post("/api/v1/emails/review", json=payload)
+        self.assertEqual(result.json(), review)
+        task = self.client.post("/api/v1/tasks", json=review["suggestions"][1]).json()
+        self.assertEqual(task, dict(saved, id=task["id"], created_at=task["created_at"]))
+        spec = self.client.get("/openapi.json").json()
+        error = spec["components"]["schemas"]["ErrorResponse"]
+        self.assertEqual(error["properties"]["detail"]["type"], "string")
 
     def test_tasks_and_briefing_flow(self):
         created = self.client.post(

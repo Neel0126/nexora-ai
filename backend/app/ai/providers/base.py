@@ -1,13 +1,12 @@
-"""Base protocol for AI providers."""
+"""Preview providers have no task store, tool execution or authorization capability."""
 
 from typing import Protocol
 
 
 class AIProvider(Protocol):
-    """Interface implemented by structured LLM provider adapters."""
-
     name: str
+    external: bool
 
-    def is_configured(self) -> bool:
-        """Return True when credentials/configuration are available."""
+    def review(self, sentences: list[str]) -> object:
+        """Return a ProviderReview or equivalent structured data for validation."""
         ...

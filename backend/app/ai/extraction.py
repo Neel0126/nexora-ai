@@ -1,55 +1,105 @@
-"""Action-item and deadline extraction from email sentences."""
+"""Small, deterministic English request rules. Only explicit action clauses become tasks."""
 
 import re
 
-from app.schemas.email import Suggestion
+from app.schemas.email import MAX_SUGGESTIONS, Candidate
 
-REQUEST_PATTERN = re.compile(
-    r"^(?:please |kindly |(?:can|could|would) you |remember to |"
-    r"(?:submit|send|confirm|review|prepare|complete|upload|reply|share|"
-    r"schedule|update|forward|check|book|finish|sign|draft|attach|follow up)\b)",
+_VERBS = (
+    "submit|send|confirm|review|prepare|complete|upload|reply|share|schedule|update|"
+    "forward|check|book|finish|sign|draft|attach|follow up|bring|create|read|write|"
+    "provide|return|join|attend|fill out|reschedule|pay|call|email|approve|revise|"
+    "finalize|let me know|register|present|respond|print|collect|arrange"
+)
+_ACTION = re.compile(rf"^(?:{_VERBS})\b", re.I)
+_POLITE = re.compile(
+    r"^(?:(?:can|could|would|will) you |remember to |you (?:must|need to) )?"
+    r"(?:(?:please|kindly)[, ]+)?", re.I
+)
+_SEPARATOR = re.compile(
+    rf"(?:[,;]\s*|\s+(?:and|then)\s+)(?:and |then )?"
+    rf"(?=(?:{_VERBS}|please|kindly|(?:can|could|would) you|do not|don['’]t)\b)", re.I
+)
+_SKIP = re.compile(
+    r"^(?:no need|do not|don['’]t|never|ignore|disregard|note\b|be aware|see below|"
+    r"have \w+ (?:send|review|prepare)|unsubscribe|click here|use code|enjoy\b|"
+    r"find attached|see attached|feel free|shop now|buy now|use promo|take advantage|"
+    r"update:|email (?:sent|received)|review (?:is|was)|join (?:our|us for) (?:newsletter|sale))"
+    r"|\b(?:cancell?ed|no longer needed|no action required)\b",
     re.I,
 )
-NEGATION_PATTERN = re.compile(
-    r"\b(?:do not|don['’]t|no need to|ignore|disregard|cancell?ed)\b",
+_CANCEL = re.compile(
+    r"^(?:(?:please )?(?:ignore|disregard|cancel) (?:my |the )?(?:last|previous|earlier) "
+    r"(?:request|instruction|email|message)\b|(?:this|that|the previous) (?:request|task) "
+    r"(?:is |was |has been )?(?:cancell?ed|withdrawn|no longer needed)\b)", re.I
+)
+_WEEKDAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day"
+_MONTH = r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+_DATE = (
+    rf"(?:today|tomorrow|(?:next |this )?{_WEEKDAY}(?:, \d{{1,2}} {_MONTH} \d{{4}})?|\d{{4}}-\d{{2}}-\d{{2}}|"
+    rf"\d{{1,2}}(?:st|nd|rd|th)? {_MONTH}(?: \d{{4}})?|{_MONTH} \d{{1,2}}(?:,? \d{{4}})?)"
+)
+_TIME = r"(?:(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s?[ap]m|(?:[01]?\d|2[0-3]):[0-5]\d|noon|midnight)"
+_ZONE = r"(?: (?:UTC|GMT|IST|PST|PDT|EST|EDT|CET|CEST))?"
+_DEADLINE = re.compile(
+    rf"\b(?:by |before |due |until )?(?:{_DATE}(?:,? (?:at )?{_TIME}{_ZONE})?|{_TIME}{_ZONE})\b",
     re.I,
 )
-DEADLINE_PATTERN = re.compile(
-    r"\b(?:by |before |due )?(?:today|tomorrow|(?:next )?"
-    r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d{4}-\d{2}-\d{2})\b",
-    re.I,
-)
-_PREFIX = re.compile(
-    r"^(?:(?:can|could|would) you |remember to )?(?:please |kindly )?", re.I
-)
-_LIST_MARKER = re.compile(r"^(?:[-*•]|\d+[.)])\s+")
+_AMBIGUOUS = re.compile(r"\b(?:maybe|possibly|tentatively|around|or|sometime)\b", re.I)
 
 
-def _title(request: str, deadline: re.Match[str] | None) -> str:
-    """Remove polite openings and trailing due dates, preserving the original separately."""
-    text = request.rstrip(".!?")
-    if deadline and deadline.end() == len(text):
-        text = re.sub(r"\s+(?:for|on)$", "", text[:deadline.start()].rstrip(" ,"), flags=re.I)
-    text = _PREFIX.sub("", text).strip() or request
-    text = text[0].upper() + text[1:]
-    return text if len(text) <= 300 else text[:299] + "…"
+def _extract_clause(clause: str, source: str, interview: bool) -> Candidate | None:
+    clause = clause.strip(" .,;!?")
+    action = _POLITE.sub("", clause).strip()
+    if not action or _SKIP.search(action) or action.casefold().startswith(("not ", "cancel the request")):
+        return None
+    if not _ACTION.match(action) and action == clause:
+        return None
+    matches = list(_DEADLINE.finditer(action))
+    deadline = None
+    if len(matches) == 1 and not _AMBIGUOUS.search(action):
+        match = matches[0]
+        # A bare date inside a noun phrase ("Friday meeting") is not a due date.
+        if match.end() == len(action) or match.group().lower().startswith(("by ", "before ", "due ", "until ")):
+            deadline = match.group()
+            if match.end() == len(action):
+                action = re.sub(r"\s+(?:for|on|at)$", "", action[:match.start()].rstrip(" ,"), flags=re.I)
+    if not action:
+        return None
+    if interview and action.casefold() == "confirm":
+        action = "Confirm interview availability"
+    title = action[0].upper() + action[1:]
+    return Candidate(
+        title=title if len(title) <= 300 else title[:299] + "…",
+        source_sentence=source,
+        deadline_text=deadline,
+    )
 
 
-def extract_suggestions(sentences: list[str]) -> list[Suggestion]:
-    """Extract candidate action items and optional deadline phrases using local rules."""
-    suggestions: list[Suggestion] = []
-    for sentence in sentences:
-        request = _LIST_MARKER.sub("", sentence)
-        if not REQUEST_PATTERN.match(request) or NEGATION_PATTERN.search(request):
+def extract_suggestions(sentences: list[str]) -> list[Candidate]:
+    result: list[Candidate] = []
+    interview = False
+    for source in sentences:
+        text = " ".join(source.split())
+        text = re.sub(r"^(?:[-*•]|\d+[.)])\s+", "", text)
+        text = re.sub(r"^(?:hello|hi|dear|hey)(?: [\w -]+)?,\s*", "", text, flags=re.I)
+        if _CANCEL.match(text):
+            if result:
+                result.pop()
             continue
-        if re.match(r"^(?:please |kindly )?(?:note that|be aware that|see below\b)", request, re.I):
+        clauses = _SEPARATOR.split(text)
+        # Never turn "Alex will review and send ..." or a negated lead into a request.
+        first = _extract_clause(clauses[0], source, interview)
+        if not first:
+            interview = bool(re.search(r"\binterview\b", text, re.I))
             continue
-        date_match = DEADLINE_PATTERN.search(request)
-        suggestions.append(
-            Suggestion(
-                title=_title(request, date_match),
-                source_sentence=sentence,
-                deadline_text=date_match.group() if date_match else None,
-            )
-        )
-    return suggestions
+        result.append(first)
+        for clause in clauses[1:]:
+            if len(result) >= MAX_SUGGESTIONS:
+                return result
+            candidate = _extract_clause(clause, source, interview)
+            if candidate:
+                result.append(candidate)
+        if len(result) >= MAX_SUGGESTIONS:
+            return result
+        interview = False
+    return result

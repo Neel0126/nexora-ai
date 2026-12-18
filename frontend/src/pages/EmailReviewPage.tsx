@@ -7,6 +7,7 @@ import examples from "../examples.json";
 export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
   const [body, setBody] = useState(examples[0].body);
   const [saving, setSaving] = useState(false);
+  const messageId = useRef<string | undefined>(undefined);
   const editor = useRef<HTMLTextAreaElement>(null);
   const results = useRef<HTMLElement>(null);
   const { review, loading, error, analyze, reset } = useEmailReview(examples[0].body);
@@ -16,11 +17,12 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
 
   function edit(text: string) {
     reset();
+    if (!text.trim()) messageId.current = undefined;
     setBody(text);
   }
 
   function submit() {
-    void analyze(body);
+    void analyze(body, messageId.current);
     if (window.matchMedia("(max-width: 739px)").matches) {
       results.current?.scrollIntoView({ block: "start" });
     }
@@ -44,6 +46,8 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
               <select aria-label="Choose an example email" value="" disabled={saving}
                 onChange={event => {
                   const text = examples[Number(event.target.value)].body;
+                  reset();
+                  messageId.current = undefined;
                   setBody(text);
                   void analyze(text);
                 }}>
@@ -55,10 +59,13 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
           <div className="editor">
             <textarea
               ref={editor} aria-label="Email content" value={body}
+              aria-invalid={tooLong} aria-describedby="body-length"
               disabled={saving} spellCheck={false} placeholder="Paste your email here…"
               onChange={event => edit(event.target.value)}
               onPaste={event => {
-                if (sample) {
+                const target = event.currentTarget;
+                if (sample || (target.selectionStart === 0 && target.selectionEnd === body.length)) {
+                  messageId.current = crypto.randomUUID();
                   event.preventDefault();
                   edit(event.clipboardData.getData("text/plain"));
                 }
@@ -71,7 +78,7 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
               }}
             />
             <div className="flex justify-between items-center text-[13px] text-muted">
-              <span className={tooLong ? "text-red-700" : ""}>
+              <span id="body-length" className={tooLong ? "text-red-700" : ""}>
                 {count.toLocaleString("en-US")} {tooLong ? "/ 20,000 characters" : "characters"}
               </span>
               {review?.summary && <button className="link ml-auto mr-4" popoverTarget="summary">Summary</button>}
@@ -92,9 +99,12 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
           </button>
         </section>
         <section ref={results} className="panel flex flex-col scroll-mt-4" aria-live="polite" aria-busy={loading}>
+          {review?.suggestions.length === 100 &&
+            <p className="mb-3 text-sm text-muted">Review is limited to 100 requests. Check longer emails in sections.</p>}
+          {error && review && <p role="alert" className="text-red-700 mb-3 text-sm">{error}</p>}
           {review && review.suggestions.length > 0 ? (
             <SuggestionList suggestions={review.suggestions} onViewTasks={onViewTasks}
-              saving={saving} setSaving={setSaving} />
+              reviewing={loading} saving={saving} setSaving={setSaving} />
           ) : (
             <>
               <h2 className="panel-heading heading"><span className="tile"><ListChecks /></span>Suggested tasks</h2>
@@ -111,7 +121,7 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
         </section>
       </div>
       <p className="flex items-center justify-center gap-2 mt-6 text-[13px] text-muted">
-        <LockKeyhole size={14} className="shrink-0"/> Your email is processed locally. Only tasks you add are saved.
+        <LockKeyhole size={14} className="shrink-0"/> Your email is processed locally. Added tasks include their source sentences.
       </p>
     </>
   );

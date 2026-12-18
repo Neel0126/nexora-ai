@@ -1,49 +1,75 @@
-"""FastAPI application entry point for Productivity Copilot."""
+"""FastAPI entry point for the local Nexora workspace."""
 
-from fastapi import Depends, FastAPI, Response
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.v1 import api_router
-from app.core.config import get_settings
-from app.core.dependencies import get_email_review_service
+from app.api.v1.emails import review_email
+from app.core.config import Settings
+from app.core.dependencies import get_current_user
 from app.database.mongodb import get_database_status
-from app.schemas.email import Email, Review
-from app.services.email_service import EmailReviewService
+from app.repositories.task_repository import InMemoryTaskRepository
+from app.schemas.email import Review
 
 
-def create_app() -> FastAPI:
-    """Construct and configure the FastAPI application."""
-    settings = get_settings()
-    application = FastAPI(title=settings.app_name, version=settings.app_version)
+class ErrorResponse(BaseModel):
+    detail: str
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    application = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        responses={422: {"model": ErrorResponse, "description": "Invalid request"}},
+    )
+    application.state.settings = settings
+    application.state.tasks = InMemoryTaskRepository()
 
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Content-Type"],
+    )
+    application.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
     )
 
-    application.include_router(api_router, prefix=settings.api_v1_prefix)
+    @application.middleware("http")
+    async def protect_data(request: Request, call_next):
+        origin = request.headers.get("origin")
+        if request.method in {"POST", "PATCH", "DELETE"} and origin and origin not in settings.cors_origins:
+            response = JSONResponse({"detail": "Origin not allowed"}, status_code=403)
+        else:
+            try:
+                response = await call_next(request)
+            except Exception:
+                # Do not forward exceptions containing untrusted email or provider text.
+                response = JSONResponse({"detail": "Request failed"}, status_code=500)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @application.exception_handler(RequestValidationError)
+    async def invalid_input(request: Request, exc: RequestValidationError):
+        # Pydantic errors normally include the original input and arbitrary extra keys.
+        return JSONResponse({"detail": "Invalid request"}, status_code=422)
+
+    protected = [Depends(get_current_user)]
+    application.include_router(api_router, prefix=settings.api_v1_prefix, dependencies=protected)
+    application.add_api_route(
+        "/api/email/review", review_email, methods=["POST"], response_model=Review,
+        dependencies=protected, tags=["emails"], deprecated=True,
+    )
 
     @application.get("/health", tags=["health"])
     def health() -> dict[str, object]:
-        return {
-            "status": "ok",
-            "version": settings.app_version,
-            "database": get_database_status(),
-        }
-
-    # Preserve the initial milestone route alongside /api/v1/emails/review.
-    @application.post("/api/email/review", response_model=Review, tags=["emails"])
-    def legacy_review(
-        email: Email,
-        response: Response,
-        service: EmailReviewService = Depends(get_email_review_service),
-    ) -> Review:
-        """Preview possible tasks from English text. Verify suggestions before use."""
-        response.headers["Cache-Control"] = "no-store"
-        return service.review(email.body)
+        return {"status": "ok", "version": settings.app_version, "database": get_database_status(settings)}
 
     return application
 

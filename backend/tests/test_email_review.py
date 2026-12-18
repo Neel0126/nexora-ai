@@ -53,6 +53,9 @@ class ReviewTests(unittest.TestCase):
         body = "• Please don’t send the draft.\n- Book the room before Tuesday."
         self.assertEqual(post(body).json()["suggestions"], [{
             "title": "Book the room",
+            "source_type": "paste",
+            "source_message_id": "7b40dfd6518e84b68877fcb53971fb48f7944c947e6d0c141986f9357989b5f0",
+            "suggestion_id": "b16d7336c74dfdda470f027240e5d2a04a1c834f663cdd9ef88b8bc000cb8add",
             "deadline_text": "before Tuesday",
             "source_sentence": "- Book the room before Tuesday.",
         }])

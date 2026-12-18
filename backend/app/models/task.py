@@ -1,19 +1,20 @@
-"""Domain model representing a confirmed productivity task."""
+"""Immutable records shared with the repository."""
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
 
 
-@dataclass
+@dataclass(frozen=True, slots=True)
 class TaskModel:
-    """Persisted or in-memory task confirmed by the user."""
-
+    user_id: str
     title: str
+    source_type: str = "manual"
+    source_message_id: str | None = None
+    suggestion_id: str | None = None
     source_sentence: str | None = None
     deadline_text: str | None = None
     needs_deadline_review: bool = False
     completed: bool = False
-    user_id: str = "local-user"
     id: str = field(default_factory=lambda: str(uuid4()))
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))

@@ -143,11 +143,16 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
   gap: 6px;
   border-radius: 6px;
   padding: 3px 8px;
-  flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .dated { color: #5640c3; background: #ede9ff; }
 .today { color: #a6510e; background: #ffedd8; }
 .undated { color: #626b82; background: #edeff5; }
+.suggestion label, .suggestion label > span { min-width: 0; }
+.suggestion label > span > span { flex-wrap: wrap; max-width: 100%; }
+.suggestion blockquote { white-space: pre-wrap; }
+.editor:has([aria-invalid="true"]) { border-color: #be123c; }
 .empty {
   flex: 1;
   min-height: 245px;

@@ -1,18 +1,14 @@
-"""Read-only calendar endpoints."""
+"""Reserved read-only endpoint. Never imply a successful calendar sync."""
 
 from datetime import date
-from fastapi import APIRouter, Query
 
-from app.integrations.google_calendar import GoogleCalendarClient
+from fastapi import APIRouter, HTTPException, Query
+
 from app.schemas.briefing import CalendarEventSummary
 
 router = APIRouter()
 
 
 @router.get("/events", response_model=list[CalendarEventSummary])
-def list_events(
-    local_date: date = Query(default_factory=date.today),
-) -> list[CalendarEventSummary]:
-    """Return read-only calendar events for the requested local date."""
-    client = GoogleCalendarClient()
-    return client.list_events_for_day(local_date)
+def list_events(local_date: date = Query(default_factory=date.today)) -> list[CalendarEventSummary]:
+    raise HTTPException(503, "Calendar is not connected")

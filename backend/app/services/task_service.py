@@ -1,57 +1,36 @@
-"""Confirmed task management service."""
+"""Business rules for explicit task confirmation and updates."""
+
+from hashlib import sha256
 
 from app.models.task import TaskModel
-from app.repositories.task_repository import InMemoryTaskRepository
+from app.repositories.task_repository import TaskRepository
 from app.schemas.task import TaskCreate, TaskRead, TaskUpdate
 
 
-def _to_schema(model: TaskModel) -> TaskRead:
-    return TaskRead(
-        id=model.id,
-        title=model.title,
-        source_sentence=model.source_sentence,
-        deadline_text=model.deadline_text,
-        needs_deadline_review=model.needs_deadline_review,
-        completed=model.completed,
-        created_at=model.created_at,
-    )
-
-
 class TaskService:
-    """Create, list, update, and delete user-scoped tasks."""
-
-    def __init__(self, repository: InMemoryTaskRepository) -> None:
+    def __init__(self, repository: TaskRepository) -> None:
         self._repository = repository
 
-    def list_tasks(self, user_id: str = "local-user") -> list[TaskRead]:
-        return [_to_schema(t) for t in self._repository.list_by_user(user_id)]
+    def list_tasks(self, user_id: str) -> list[TaskRead]:
+        return [TaskRead.model_validate(t) for t in self._repository.list_by_user(user_id)]
 
-    def create_task(self, payload: TaskCreate, user_id: str = "local-user") -> TaskRead:
-        model = TaskModel(
-            title=payload.title,
-            source_sentence=payload.source_sentence,
-            deadline_text=payload.deadline_text,
-            needs_deadline_review=payload.needs_deadline_review or payload.deadline_text is None,
-            user_id=user_id,
-        )
-        saved = self._repository.save(model)
-        return _to_schema(saved)
+    def create_task(self, payload: TaskCreate, user_id: str) -> TaskRead:
+        data = payload.model_dump()
+        if not payload.suggestion_id and (payload.source_sentence or payload.source_message_id):
+            # Older clients sent just a sentence and a title. Never merge on sentence alone.
+            identity = repr((payload.source_sentence, payload.title, payload.deadline_text))
+            data["suggestion_id"] = sha256(identity.encode()).hexdigest()
+        if payload.deadline_text is None:
+            data["needs_deadline_review"] = True
+        saved = self._repository.save(TaskModel(user_id=user_id, **data))
+        return TaskRead.model_validate(saved)
 
-    def update_task(
-        self, task_id: str, payload: TaskUpdate, user_id: str = "local-user"
-    ) -> TaskRead | None:
-        task = self._repository.get_by_id(task_id, user_id)
-        if task is None:
-            return None
-        if payload.title is not None:
-            task.title = payload.title
-        if payload.deadline_text is not None:
-            task.deadline_text = payload.deadline_text
-        if payload.needs_deadline_review is not None:
-            task.needs_deadline_review = payload.needs_deadline_review
-        if payload.completed is not None:
-            task.completed = payload.completed
-        return _to_schema(task)
+    def update_task(self, task_id: str, payload: TaskUpdate, user_id: str) -> TaskRead | None:
+        changes = payload.model_dump(exclude_unset=True)
+        if "deadline_text" in changes:
+            changes.setdefault("needs_deadline_review", payload.deadline_text is None)
+        updated = self._repository.update(task_id, user_id, changes)
+        return TaskRead.model_validate(updated) if updated else None
 
-    def delete_task(self, task_id: str, user_id: str = "local-user") -> bool:
+    def delete_task(self, task_id: str, user_id: str) -> bool:
         return self._repository.delete(task_id, user_id)

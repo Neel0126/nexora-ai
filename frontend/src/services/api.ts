@@ -1,56 +1,59 @@
-import type { DailyBriefing, EmailReview, TaskItem } from "../types";
+import type { DailyBriefing, EmailReview, Suggestion, TaskItem } from "../types";
 
 const API_BASE = "/api/v1";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...init?.headers,
-    },
-    ...init,
-  }).catch(() => {
-    throw new Error("Cannot reach the local API. Check that both servers are running and try again.");
-  });
-  if (!response.ok) {
-    throw new Error(response.status === 422
-      ? "Check the input and try again."
-      : "The local API is unavailable. Check that FastAPI is running and try again.");
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const timeout = AbortSignal.timeout(15000);
+  const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  let response: Response;
+  try {
+    response = await fetch(API_BASE + path, {
+      ...init,
+      headers: init.body ? { "Content-Type": "application/json" } : undefined,
+      cache: "no-store",
+      signal,
+    });
+  } catch {
+    throw new Error(timeout.aborted ? "Request timed out. Try again." : "Cannot reach the local API. Check both servers and retry.");
   }
-  if (response.status === 204) {
-    return undefined as T;
+  if (response.status === 401) throw new Error("Sign-in is unavailable. Use the local development server.");
+  if (response.status === 422) throw new Error("Check the input and try again.");
+  if (!response.ok) throw new Error("The local API is unavailable. Try again.");
+  try {
+    return await response.json() as T;
+  } catch {
+    throw new Error("The API returned an unreadable response. Try again.");
   }
-  return response.json() as Promise<T>;
 }
 
 export const apiClient = {
-  reviewEmail(body: string, signal?: AbortSignal): Promise<EmailReview> {
-    return request<EmailReview>("/emails/review", {
+  async reviewEmail(body: string, signal: AbortSignal, sourceMessageId?: string): Promise<EmailReview> {
+    const result = await request<EmailReview>("/emails/review", {
       signal,
       method: "POST",
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({ body, source_message_id: sourceMessageId }),
     });
+    if (!Array.isArray(result?.suggestions) || typeof result.summary !== "string" ||
+        result.suggestions.some(item => !item?.suggestion_id || !item.source_message_id ||
+          typeof item.title !== "string" || typeof item.source_sentence !== "string" ||
+          (item.deadline_text !== null && typeof item.deadline_text !== "string"))) {
+      throw new Error("Unexpected review format. Check the API version.");
+    }
+    return result;
   },
-  listTasks(): Promise<TaskItem[]> {
-    return request<TaskItem[]>("/tasks");
+  listTasks(signal?: AbortSignal) {
+    return request<TaskItem[]>("/tasks", { signal });
   },
-  createTask(payload: {
-    title: string;
-    source_sentence?: string | null;
-    deadline_text?: string | null;
-  }): Promise<TaskItem> {
-    return request<TaskItem>("/tasks", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+  createTask(payload: Suggestion) {
+    return request<TaskItem>("/tasks", { method: "POST", body: JSON.stringify(payload) });
   },
-  toggleTask(id: string, completed: boolean): Promise<TaskItem> {
-    return request<TaskItem>(`/tasks/${id}`, {
+  toggleTask(id: string, completed: boolean) {
+    return request<TaskItem>("/tasks/" + encodeURIComponent(id), {
       method: "PATCH",
       body: JSON.stringify({ completed }),
     });
   },
-  getTodayBriefing(localDate: string): Promise<DailyBriefing> {
-    return request<DailyBriefing>(`/briefing/today?local_date=${encodeURIComponent(localDate)}`);
+  getTodayBriefing(localDate: string, signal?: AbortSignal) {
+    return request<DailyBriefing>("/briefing/today?local_date=" + encodeURIComponent(localDate), { signal });
   },
 };

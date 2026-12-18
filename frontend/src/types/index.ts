@@ -1,4 +1,7 @@
 export interface Suggestion {
+  source_type: "paste" | "email";
+  source_message_id: string;
+  suggestion_id: string;
   title: string;
   source_sentence: string;
   deadline_text: string | null;
@@ -12,6 +15,9 @@ export interface EmailReview {
 
 export interface TaskItem {
   id: string;
+  source_type: "manual" | "paste" | "email";
+  source_message_id: string | null;
+  suggestion_id: string | null;
   title: string;
   source_sentence: string | null;
   deadline_text: string | null;

@@ -1,4 +1,6 @@
-"""Schemas for local and AI-assisted email review."""
+"""Validated review input, provider candidates and traceable API output."""
+
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -7,25 +9,45 @@ The project review is scheduled for Friday.
 Please send the slides by Thursday.
 Can you confirm your availability today?"""
 
-
-class Email(BaseModel):
-    """Email body submitted for action-item review."""
-
-    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    body: str = Field(min_length=1, max_length=20000, examples=[EXAMPLE])
-
-
-class Suggestion(BaseModel):
-    """Candidate action item extracted from a source sentence."""
-
-    title: str = Field(min_length=1, max_length=300)
-    source_sentence: str
-    deadline_text: str | None
+MAX_BODY = 20_000
+MAX_SUGGESTIONS = 100
+Title = Annotated[str, Field(min_length=1, max_length=300)]
+Sentence = Annotated[str, Field(min_length=1, max_length=MAX_BODY)]
+Deadline = Annotated[str, Field(min_length=1, max_length=120)]
+SourceId = Annotated[str, Field(min_length=1, max_length=160, pattern=r"^[a-zA-Z0-9._:@+-]+$")]
+EmailSource = Literal["paste", "email"]
 
 
-class Review(BaseModel):
-    """Summary and extracted task suggestions for an email."""
+class StrictInput(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid", str_strip_whitespace=True)
 
-    summary: str
-    suggestions: list[Suggestion]
-    method: str = "local-rules"
+
+class Email(StrictInput):
+    body: Sentence = Field(examples=[EXAMPLE])
+    source_type: EmailSource = "paste"
+    source_message_id: SourceId | None = None
+
+
+class Candidate(StrictInput):
+    """Providers cannot assign identity or authorize a task."""
+
+    title: Title
+    source_sentence: Sentence
+    deadline_text: Deadline | None
+
+
+class ProviderReview(StrictInput):
+    summary: str = Field(max_length=400)
+    suggestions: list[Candidate] = Field(max_length=MAX_SUGGESTIONS)
+
+
+class Suggestion(Candidate):
+    source_type: EmailSource
+    source_message_id: SourceId
+    suggestion_id: SourceId
+
+
+class Review(StrictInput):
+    summary: str = Field(max_length=400)
+    suggestions: list[Suggestion] = Field(max_length=MAX_SUGGESTIONS)
+    method: SourceId

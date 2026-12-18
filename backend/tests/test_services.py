@@ -50,16 +50,18 @@ class ServiceLayerTests(unittest.TestCase):
                 title="Send the slides",
                 source_sentence="Please send the slides by Thursday.",
                 deadline_text="by Thursday",
-            )
+            ),
+            user_id="alice",
         )
         second = tasks.create_task(
             TaskCreate(
                 title="Send the slides",
                 source_sentence="Please send the slides by Thursday.",
                 deadline_text="by Thursday",
-            )
+            ),
+            user_id="alice",
         )
         self.assertEqual(first.id, second.id)
 
-        briefing = briefings.build_briefing(local_date=date(2026, 12, 16))
+        briefing = briefings.build_briefing(local_date=date(2026, 12, 16), user_id="alice")
         self.assertEqual(len(briefing.tasks), 1)

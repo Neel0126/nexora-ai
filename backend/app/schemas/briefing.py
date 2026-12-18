@@ -1,7 +1,7 @@
 """Schemas for the daily briefing endpoint."""
 
 from datetime import date
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.task import TaskRead
 
@@ -23,4 +23,4 @@ class BriefingResponse(BaseModel):
     headline: str
     events: list[CalendarEventSummary]
     tasks: list[TaskRead]
-    warnings: list[str] = []
+    warnings: list[str] = Field(default_factory=list)

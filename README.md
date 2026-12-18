@@ -4,7 +4,7 @@ Paste an English email, select **Analyze email**, then review the suggested task
 
 Week 1 runs locally with React, TypeScript, Tailwind CSS and FastAPI. It uses English extraction rules and requires no email account, database server or AI key. Use sample data. The local server has one shared user, and restarting it clears saved tasks and their source sentences.
 
-[Architecture and wireframe](docs/architecture.md) · [API contract](docs/api.md) · [Database schema](docs/database.md) · [Sample emails](frontend/src/examples.json)
+[Week 1 audit](docs/week-1-audit.md) · [Architecture and wireframe](docs/architecture.md) · [API contract](docs/api.md) · [Database schema](docs/database.md) · [Sample emails](frontend/src/examples.json)
 
 ## Project Structure
 
@@ -20,8 +20,8 @@ From the repository root, use Python 3.12 or newer in the first terminal.
 cd backend
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m unittest discover -s tests -v
-.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+.venv\Scripts\python.exe -m unittest -v
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --no-proxy-headers --no-access-log
 ```
 
 On macOS or Linux, use these commands instead.
@@ -30,8 +30,8 @@ On macOS or Linux, use these commands instead.
 cd backend
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m unittest discover -s tests -v
-.venv/bin/python -m uvicorn app.main:app --reload
+.venv/bin/python -m unittest -v
+.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --no-proxy-headers --no-access-log
 ```
 
 Visit `http://127.0.0.1:8000/docs` and test `POST /api/v1/emails/review` (or `POST /api/email/review` for backward compatibility).
@@ -43,6 +43,8 @@ From the repository root, open a second terminal with Node.js 22.12 or newer.
 ```powershell
 cd frontend
 npm ci
+npm test
+npm run build
 npm run dev -- --host 127.0.0.1
 ```
 
@@ -54,6 +56,16 @@ Open [Nexora](http://127.0.0.1:5173). Vite proxies `/api` and `/health` requests
 2. Paste `Please send the slides by Thursday. Can you confirm attendance?` over the sample. Choose **Analyze email** or press Ctrl+Enter.
 3. Expect two suggestions. The first has a Thursday deadline and the second has no deadline.
 4. Uncheck the second item, add the first and open **My tasks**. Only the selected item should appear on a fresh server.
+
+## Local safety and testing
+
+Use the same checkout for frontend and backend. The backend tests also read the dashboard examples. The frontend tests use Node's built-in runner and TypeScript stripping. Close the running Vite server before `npm ci` on Windows if a native file is locked.
+
+FastAPI reads process variables on startup. `backend/.env.example` is a reference file. No dotenv loader is installed. `ENVIRONMENT` defaults to `development`. Only local development has a shared identity. Other environments reject API requests until authentication is implemented. Use a single worker bound to 127.0.0.1. Do not expose the development proxy to other machines.
+
+If port 8000 already holds a session you need to keep, append `--port 8001` to the Uvicorn command and set `$env:NEXORA_API_PORT="8001"` before starting Vite in PowerShell. Each API process has independent tasks. Reloading or stopping an API process loses its tasks.
+
+Try the [16 labelled regression emails](backend/tests/emails.json). In the internship example, confirmation is due Wednesday at 5 PM. Preparing the demo has no specified deadline. Both actions keep the original sentence and can be saved independently. Review never creates a calendar event.
 
 ## First Release Backlog
 

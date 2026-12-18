@@ -10,29 +10,37 @@ export function useEmailReview(example: string) {
 
   function reset() {
     pending.current?.abort();
+    pending.current = null;
     setLoading(false);
     setReview(null);
     setError(null);
   }
 
-  async function analyze(body: string) {
-    reset();
+  async function analyze(body: string, messageId?: string) {
+    if (pending.current || !body.trim() || Array.from(body).length > 20000) return;
     const controller = new AbortController();
     pending.current = controller;
     setLoading(true);
+    setError(null);
     try {
-      const result = await apiClient.reviewEmail(body, controller.signal);
+      const result = await apiClient.reviewEmail(body, controller.signal, messageId);
       if (!controller.signal.aborted) setReview(result);
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Review failed. Try again.");
     } finally {
-      if (!controller.signal.aborted) setLoading(false);
+      if (pending.current === controller) {
+        pending.current = null;
+        setLoading(false);
+      }
     }
   }
 
   useEffect(() => {
     void analyze(example);
-    return () => pending.current?.abort();
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
   }, [example]);
 
   return { review, loading, error, analyze, reset };

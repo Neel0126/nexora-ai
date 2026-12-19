@@ -135,7 +135,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
   const current = selectedId ? inbox.find(item => item.id === selectedId) : undefined;
   return (
     <>
-      <h1 className="sr-only">Email review</h1>
+      <h1 className="sr-only">Inbox</h1>
       {needsReconnect && (
         <p role="alert" className="mb-4 text-sm text-red-700">
           Gmail access has expired, so sample messages are shown. Reconnect Gmail in Settings.

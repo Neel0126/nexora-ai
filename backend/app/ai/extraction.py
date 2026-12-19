@@ -82,6 +82,7 @@ def extract_suggestions(sentences: list[str]) -> list[Candidate]:
         text = " ".join(source.split())
         text = re.sub(r"^(?:[-*•]|\d+[.)])\s+", "", text)
         text = re.sub(r"^(?:hello|hi|dear|hey)(?: [\w -]+)?,\s*", "", text, flags=re.I)
+        text = re.sub(r"^(?:also|additionally|and|then|next|finally|lastly|one more thing)[, ]+", "", text, flags=re.I)
         if _CANCEL.match(text):
             if result:
                 result.pop()

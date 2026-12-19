@@ -14,7 +14,7 @@ A successful review returns HTTP 200 and `Cache-Control: no-store`.
 
 ```json
 {
-  "summary": "Please send the slides by Thursday. Can you confirm attendance?",
+  "summary": "Asks you to: Send the slides (by Thursday); Confirm attendance.",
   "suggestions": [
     {
       "title": "Send the slides",

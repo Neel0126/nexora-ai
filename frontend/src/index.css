@@ -270,3 +270,27 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
   .nav-link { position: relative; }
   main { padding-bottom: 96px; }
 }
+
+/* Email review: inbox on the left, open email and its suggestions on the right */
+.mail-layout { display: grid; gap: 16px; align-items: start; }
+.mail-main { display: grid; gap: 16px; min-width: 0; }
+@media (min-width: 900px) { .mail-layout { grid-template-columns: 340px minmax(0, 1fr); gap: 20px; } .inbox-panel { position: sticky; top: 88px; } }
+.inbox-panel { padding: 0; overflow: hidden; }
+.inbox-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 18px 14px; border-bottom: 1px solid var(--color-line); }
+.inbox-list { max-height: min(640px, calc(100vh - 220px)); overflow-y: auto; }
+.inbox-item {
+  display: grid; gap: 3px; width: 100%; text-align: left; padding: 13px 18px 14px; border-bottom: 1px solid var(--color-line);
+  border-left: 3px solid transparent; transition: background-color .12s;
+}
+.inbox-item:hover:enabled { background: #f6f2ea; }
+.inbox-item[aria-current] { background: var(--color-accent-soft); border-left-color: var(--color-accent); }
+.inbox-row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.inbox-sender { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-time { font-size: 12px; color: var(--color-muted); flex: none; }
+.inbox-subject { font-size: 14px; font-weight: 520; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-snippet { font-size: 13px; color: var(--color-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; }
+.inbox-empty { padding: 20px 18px; font-size: 14px; color: var(--color-muted); }
+.mail-meta { font-size: 13px; color: var(--color-muted); margin: -12px 0 14px 46px; }
+.mail-main .editor { min-height: 260px; }
+@media (max-width: 899px) { .inbox-list { max-height: 260px; } }
+.inbox-head .heading { white-space: nowrap; font-size: 18px; gap: 10px; min-width: 0; }

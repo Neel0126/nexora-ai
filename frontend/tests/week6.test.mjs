@@ -80,3 +80,14 @@ test("a rate limit is explained in plain words", async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ detail: "rate_limited" }), { status: 429 });
   await assert.rejects(apiClient.listTasks(), /Too many requests/);
 });
+
+test("inbox rows show a readable sender and a short time", async () => {
+  const { senderName, formatReceived } = await import("../src/services/dates.ts");
+  assert.equal(senderName('"Priya Shah" <priya@example.test>'), "Priya Shah");
+  assert.equal(senderName("priya@example.test"), "priya@example.test");
+  const now = new Date("2026-12-19T15:00:00");
+  assert.match(formatReceived("2026-12-19T09:30:00", now), /9:30|09:30/);
+  assert.equal(formatReceived("2026-12-18T09:30:00", now), "18 Dec");
+  assert.equal(formatReceived("2025-03-02T09:30:00", now), "2 Mar 2025");
+  assert.equal(formatReceived("not a date", now), "");
+});

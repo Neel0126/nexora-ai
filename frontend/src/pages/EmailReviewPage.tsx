@@ -5,6 +5,8 @@ import { SuggestionList } from "../components/SuggestionList";
 import { useEmailReview } from "../hooks/useEmailReview";
 import examples from "../examples.json";
 import { GmailPanel } from "../components/GmailPanel";
+import { InboxList } from "../components/InboxList";
+import { formatReceived, senderName } from "../services/dates";
 import { GmailReconnectError, apiClient } from "../services/api";
 import { getExternalAiConsent } from "../services/preferences";
 import { useAuth } from "../store/authStore";
@@ -28,6 +30,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }:
   const [inboxError, setInboxError] = useState<string | null>(null);
   const [needsReconnect, setNeedsReconnect] = useState(false);
   const [inboxVersion, setInboxVersion] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const gmailInbox = inbox[0]?.source === "gmail";
   const inboxLabel = gmailInbox ? "Gmail inbox" : "Sample inbox";
   const sample = examples.some(example => example.body === body);
@@ -60,6 +63,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }:
       reset();
       messageId.current = message.id;
       receivedAt.current = message.received_at;
+      setSelectedId(message.id);
       setBody(message.body);
       void analyze(message.body, message.id, "email", message.received_at);
     } catch (err) {
@@ -68,8 +72,19 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }:
     }
   }
 
+  function startNew() {
+    reset();
+    setSelectedId(null);
+    setInboxError(null);
+    messageId.current = undefined;
+    receivedAt.current = undefined;
+    setBody("");
+    editor.current?.focus();
+  }
+
   function edit(text: string) {
     reset();
+    setSelectedId(null);
     if (!text.trim()) messageId.current = undefined;
     receivedAt.current = undefined;  // edited text is no longer the message that arrived
     setBody(text);
@@ -82,107 +97,108 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }:
     }
   }
 
+  const current = selectedId ? inbox.find(item => item.id === selectedId) : undefined;
   return (
     <>
       <div className="intro">
         <div>
           <h1>Email review</h1>
-          <p>Paste an email or open one from your inbox. Nexora suggests tasks and you decide which to keep.</p>
+          <p>Open a message or paste one. Nexora suggests tasks and you decide which to keep.</p>
         </div>
       </div>
       <GmailPanel needsReconnect={needsReconnect} onChange={() => { setInboxError(null); setInboxVersion(n => n + 1); }} />
-      <div className="grid gap-4 min-[740px]:grid-cols-2 lg:gap-6">
-        <section className="panel flex flex-col">
-          <div className="panel-heading">
-            <h2 className="heading"><span className="tile"><Mail /></span>Email content</h2>
-            <label className="examples">
-              <FileText size={15} /> Examples <ChevronDown size={14} />
-              <select aria-label="Choose an example email" value="" disabled={saving}
-                onChange={event => {
-                  const text = examples[Number(event.target.value)].body;
-                  reset();
-                  messageId.current = undefined;
-                  receivedAt.current = undefined;
-                  setBody(text);
-                  void analyze(text);
-                }}>
-                <option value="" disabled>Choose an example</option>
-                {examples.map((item, i) => <option value={i} key={item.name}>{item.name}</option>)}
-              </select>
-            </label>
-            {inbox.length > 0 && (
+      <div className="mail-layout">
+        <InboxList items={inbox} label={inboxLabel} selectedId={selectedId} disabled={saving}
+          onSelect={id => void openInboxMessage(id)} onNew={startNew} />
+
+        <div className="mail-main">
+          <section className="panel flex flex-col" aria-label="Open email">
+            <div className="panel-heading">
+              <h2 className="heading min-w-0"><span className="tile"><Mail /></span>
+                <span className="truncate">{current ? current.subject : "Email"}</span>
+              </h2>
               <label className="examples">
-                <Mail size={15} /> {inboxLabel} <ChevronDown size={14} />
-                <select aria-label={"Open a message from the " + inboxLabel.toLowerCase()} value="" disabled={saving}
-                  onChange={event => void openInboxMessage(event.target.value)}>
-                  <option value="" disabled>Choose a message</option>
-                  {inbox.map(item => <option value={item.id} key={item.id}>{item.subject}</option>)}
+                <FileText size={15} /> Examples <ChevronDown size={14} />
+                <select aria-label="Choose an example email" value="" disabled={saving}
+                  onChange={event => {
+                    const text = examples[Number(event.target.value)].body;
+                    reset();
+                    setSelectedId(null);
+                    messageId.current = undefined;
+                    receivedAt.current = undefined;
+                    setBody(text);
+                    void analyze(text);
+                  }}>
+                  <option value="" disabled>Choose an example</option>
+                  {examples.map((item, i) => <option value={i} key={item.name}>{item.name}</option>)}
                 </select>
               </label>
-            )}
-          </div>
-          {inboxError && <p role="alert" className="text-red-700 text-sm px-4">{inboxError}</p>}
-          <div className="editor">
-            <textarea
-              ref={editor} aria-label="Email content" value={body}
-              aria-invalid={tooLong} aria-describedby="body-length"
-              disabled={saving} spellCheck={false} placeholder="Paste your email here…"
-              onChange={event => edit(event.target.value)}
-              onPaste={event => {
-                const target = event.currentTarget;
-                if (sample || (target.selectionStart === 0 && target.selectionEnd === body.length)) {
-                  messageId.current = crypto.randomUUID();
-                  event.preventDefault();
-                  edit(event.clipboardData.getData("text/plain"));
-                }
-              }}
-              onKeyDown={event => {
-                if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !tooLong && body.trim() && !loading) {
-                  event.preventDefault();
-                  submit();
-                }
-              }}
-            />
-            <div className="flex justify-between items-center text-[13px] text-muted">
-              <span id="body-length" className={tooLong ? "text-red-700" : ""}>
-                {count.toLocaleString("en-US")} {tooLong ? "/ 20,000 characters" : "characters"}
-              </span>
-              {review?.summary && <Button variant="ghost" size="sm" className="ml-auto" popoverTarget="summary">Summary</Button>}
-              <Button variant="ghost" size="sm" disabled={!body || saving} icon={<Trash2 />}
-                onClick={() => { edit(""); editor.current?.focus(); }}>Clear</Button>
             </div>
-          </div>
-          <div popover="auto" id="summary" className="popover-box">
-            <h2 className="heading mb-2">Email summary</h2>
-            <p className="break-words">{review?.summary}</p>
-            <Button variant="quiet" size="sm" className="mt-4" popoverTarget="summary">Close</Button>
-          </div>
-          <Button variant="primary" size="lg" block loading={loading} icon={<Sparkles />}
-            disabled={tooLong || saving || !body.trim()} onClick={submit}>
-            {loading ? "Analyzing…" : "Analyze email"}
-          </Button>
-        </section>
-        <section ref={results} className="panel flex flex-col scroll-mt-4" aria-live="polite" aria-busy={loading}>
-          {review?.suggestions.length === 100 &&
-            <p className="mb-3 text-sm text-muted">Review is limited to 100 requests. Check longer emails in sections.</p>}
-          {error && review && <p role="alert" className="text-red-700 mb-3 text-sm">{error}</p>}
-          {review && review.suggestions.length > 0 ? (
-            <SuggestionList suggestions={review.suggestions} onViewTasks={onViewTasks}
-              reviewing={loading} saving={saving} setSaving={setSaving} />
-          ) : (
-            <>
-              <h2 className="panel-heading heading"><span className="tile"><ListChecks /></span>Suggested tasks</h2>
-              <div className="empty">
-                {loading ? <LoaderCircle className="animate-spin" /> : <ListChecks />}
-                <h3>{error ? "Couldn’t analyze email" : loading ? "Analyzing email…" :
-                  review ? "No requests found" : "Ready for your email"}</h3>
-                <p>{error ?? (loading ? "Looking for requests and deadlines." : review ?
-                  "Try an email with a direct request, such as “Please send the report by Friday.”" :
-                  "Paste an email and choose Analyze email to see suggested tasks here.")}</p>
+            {current && <p className="mail-meta">From {senderName(current.sender)}, {formatReceived(current.received_at)}</p>}
+            {inboxError && <p role="alert" className="text-red-700 text-sm mb-3">{inboxError}</p>}
+            <div className="editor">
+              <textarea
+                ref={editor} aria-label="Email content" value={body}
+                aria-invalid={tooLong} aria-describedby="body-length"
+                disabled={saving} spellCheck={false} placeholder="Paste your email here…"
+                onChange={event => edit(event.target.value)}
+                onPaste={event => {
+                  const target = event.currentTarget;
+                  if (sample || (target.selectionStart === 0 && target.selectionEnd === body.length)) {
+                    messageId.current = crypto.randomUUID();
+                    event.preventDefault();
+                    edit(event.clipboardData.getData("text/plain"));
+                  }
+                }}
+                onKeyDown={event => {
+                  if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !tooLong && body.trim() && !loading) {
+                    event.preventDefault();
+                    submit();
+                  }
+                }}
+              />
+              <div className="flex justify-between items-center text-[13px] text-muted">
+                <span id="body-length" className={tooLong ? "text-red-700" : ""}>
+                  {count.toLocaleString("en-US")} {tooLong ? "/ 20,000 characters" : "characters"}
+                </span>
+                {review?.summary && <Button variant="ghost" size="sm" className="ml-auto" popoverTarget="summary">Summary</Button>}
+                <Button variant="ghost" size="sm" disabled={!body || saving} icon={<Trash2 />}
+                  onClick={() => { edit(""); editor.current?.focus(); }}>Clear</Button>
               </div>
-            </>
-          )}
-        </section>
+            </div>
+            <div popover="auto" id="summary" className="popover-box">
+              <h2 className="heading mb-2">Email summary</h2>
+              <p className="break-words">{review?.summary}</p>
+              <Button variant="quiet" size="sm" className="mt-4" popoverTarget="summary">Close</Button>
+            </div>
+            <Button variant="primary" size="lg" block loading={loading} icon={<Sparkles />}
+              disabled={tooLong || saving || !body.trim()} onClick={submit}>
+              {loading ? "Analyzing…" : "Analyze email"}
+            </Button>
+          </section>
+
+          <section ref={results} className="panel flex flex-col scroll-mt-20" aria-live="polite" aria-busy={loading}>
+            {review?.suggestions.length === 100 &&
+              <p className="mb-3 text-sm text-muted">Review is limited to 100 requests. Check longer emails in sections.</p>}
+            {error && review && <p role="alert" className="text-red-700 mb-3 text-sm">{error}</p>}
+            {review && review.suggestions.length > 0 ? (
+              <SuggestionList suggestions={review.suggestions} onViewTasks={onViewTasks}
+                reviewing={loading} saving={saving} setSaving={setSaving} />
+            ) : (
+              <>
+                <h2 className="panel-heading heading"><span className="tile"><ListChecks /></span>Suggested tasks</h2>
+                <div className="empty">
+                  {loading ? <LoaderCircle className="animate-spin" /> : <ListChecks />}
+                  <h3>{error ? "Couldn’t analyze email" : loading ? "Analyzing email…" :
+                    review ? "No requests found" : "Ready for your email"}</h3>
+                  <p>{error ?? (loading ? "Looking for requests and deadlines." : review ?
+                    "This email has no direct request, so there is nothing to suggest. Try one that asks for something, such as “Please send the report by Friday.”" :
+                    "Open a message on the left, or paste an email and choose Analyze email.")}</p>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
       </div>
       <p className="flex items-center justify-center gap-2 mt-6 text-[13px] text-muted">
         <LockKeyhole size={14} className="shrink-0"/>

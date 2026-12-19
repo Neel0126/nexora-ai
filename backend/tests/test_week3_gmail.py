@@ -144,7 +144,7 @@ class GmailFlowTests(unittest.TestCase):
         self.assertEqual(q["access_type"], ["offline"])
         self.assertIn("gmail=connected", done.headers["location"])
         self.assertTrue(self.client.get(BASE + "/auth/gmail/status").json()["connected"])
-        blob = self.app.state.tokens._records["google:g-1"]
+        blob = self.app.state.tokens._records[self.app.state.tokens._slot("google:g-1", "gmail")]
         self.assertNotIn(REFRESH.encode(), blob)
         self.assertEqual(self.app.state.tokens.get("google:g-1").refresh_token, REFRESH)
 
@@ -276,7 +276,7 @@ class TokenStoreTests(unittest.TestCase):
         store = TokenStore(Fernet.generate_key().decode())
         store.save("u1", "tok", "scope")
         self.assertEqual(store.get("u1").refresh_token, "tok")
-        store._records["u2"] = store._records["u1"]  # a record moved to another user fails closed
+        store._records[store._slot("u2", "gmail")] = store._records[store._slot("u1", "gmail")]  # a record moved to another user fails closed
         self.assertIsNone(store.get("u2"))
         self.assertFalse(store.has("u2"))
         self.assertFalse(TokenStore("not-a-key").available)

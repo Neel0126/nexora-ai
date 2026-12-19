@@ -1,4 +1,4 @@
-import type { AccountSummary, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
+import type { AccountSummary, CalendarStatus, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
 
 const API_BASE = "/api/v1";
 
@@ -142,6 +142,14 @@ export const apiClient = {
     });
   },
   getTodayBriefing(localDate: string, signal?: AbortSignal) {
-    return request<DailyBriefing>("/briefing/today?local_date=" + encodeURIComponent(localDate), { signal });
+    const zone = browserTimeZone();
+    return request<DailyBriefing>("/briefing/today?local_date=" + encodeURIComponent(localDate)
+      + (zone ? "&time_zone=" + encodeURIComponent(zone) : ""), { signal });
+  },
+  getCalendarStatus(signal?: AbortSignal) {
+    return request<CalendarStatus>("/auth/calendar/status", { signal });
+  },
+  disconnectCalendar() {
+    return request<{ connected: boolean; revoked: boolean }>("/auth/calendar/disconnect", { method: "POST" });
   },
 };

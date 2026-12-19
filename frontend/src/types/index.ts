@@ -69,18 +69,41 @@ export interface CalendarEventSummary {
   is_all_day: boolean;
 }
 
+export interface FreeSlot {
+  start_iso: string;
+  end_iso: string;
+  minutes: number;
+}
+
+/** not_connected: no calendar. sample: synthetic events for a test user. connected: the user's own Google Calendar.
+ *  reconnect_required / unavailable: Calendar failed, the tasks are still returned. */
+export type CalendarStatusValue = "not_connected" | "sample" | "connected" | "reconnect_required" | "unavailable";
+
 export interface DailyBriefing {
   local_date: string;
   headline: string;
   events: CalendarEventSummary[];
   tasks: TaskItem[];
+  calendar_status?: CalendarStatusValue;
+  free_slots?: FreeSlot[];
+  overdue?: TaskItem[];
+  due_today?: TaskItem[];
+  needs_date?: TaskItem[];
   warnings: string[];
+}
+
+export interface CalendarStatus {
+  available: boolean;
+  connected: boolean;
+  scope: string;
+  sample: boolean;
 }
 
 export interface AccountSummary {
   email: string;
   task_count: number;
   gmail_connected: boolean;
+  calendar_connected?: boolean;
   external_ai_available: boolean;
   storage: string;
 }
@@ -89,6 +112,8 @@ export interface DeleteDataResult {
   tasks_deleted: number;
   gmail_disconnected: boolean;
   gmail_revoked: boolean;
+  calendar_disconnected?: boolean;
+  calendar_revoked?: boolean;
   signed_out: boolean;
 }
 

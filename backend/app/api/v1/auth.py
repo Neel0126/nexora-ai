@@ -9,6 +9,9 @@ POST /auth/logout            deletes the session; always succeeds
 GET  /auth/gmail/status      protected: whether Gmail read-only can be and is connected
 GET  /auth/gmail/connect     protected: sends a signed-in Google user to Google to grant Gmail read-only
 POST /auth/gmail/disconnect  protected: deletes the stored token and asks Google to revoke it
+GET  /auth/calendar/status   protected: whether Calendar read-only can be and is connected
+GET  /auth/calendar/connect  protected: sends a signed-in Google user to Google to grant Calendar read-only
+POST /auth/calendar/disconnect  protected: deletes the stored token and asks Google to revoke it
 """
 
 from urllib.parse import urlencode
@@ -24,7 +27,7 @@ from app.core.dependencies import (
 from app.core.sessions import OAUTH_STATE_COOKIE, PENDING_LOGIN_MINUTES, SESSION_COOKIE, SessionStore
 from app.core.token_store import TokenStore
 from app.integrations.google_auth import (
-    GMAIL_SCOPE, SIGN_IN_SCOPES, GoogleAuthError, build_authorization_url, get_oauth_configuration_status,
+    CALENDAR_SCOPE, GMAIL_SCOPE, SIGN_IN_SCOPES, GoogleAuthError, build_authorization_url, get_oauth_configuration_status,
     identity_from_id_token,
 )
 from app.schemas.email import StrictInput
@@ -52,12 +55,15 @@ def _set_session_cookie(response: Response, session_id: str, settings: Settings)
     )
 
 
-def _frontend(settings: Settings, error: str | None = None, gmail: str | None = None) -> RedirectResponse:
+def _frontend(settings: Settings, error: str | None = None, gmail: str | None = None,
+              calendar: str | None = None) -> RedirectResponse:
     url = settings.frontend_url.rstrip("/") + "/"
     if error:
         url += "?" + urlencode({"auth_error": error})
     elif gmail:
         url += "?" + urlencode({"gmail": gmail})
+    elif calendar:
+        url += "?" + urlencode({"calendar": calendar})
     response = RedirectResponse(url, status_code=303)
     response.delete_cookie(OAUTH_STATE_COOKIE, path=AUTH_PATH)
     return response
@@ -122,8 +128,8 @@ def google_callback(
         identity = identity_from_id_token(str(tokens.get("id_token", "")), settings, pending.nonce)
     except GoogleAuthError as exc:
         return _frontend(settings, str(exc))
-    if pending.purpose == "gmail":
-        return _finish_gmail_connect(request, settings, sessions, pending.user_id, identity, tokens)
+    if pending.purpose in ("gmail", "calendar"):
+        return _finish_connect(pending.purpose, request, settings, sessions, pending.user_id, identity, tokens)
     if identity.email not in settings.allowed_test_users:
         return _frontend(settings, "not_allowed")
     # Sign-in tokens are discarded. Gmail access is a separate, explicit step (/gmail/connect).
@@ -133,21 +139,27 @@ def google_callback(
     return response
 
 
-def _finish_gmail_connect(request, settings, sessions, expected_user, identity, tokens):
-    """The Gmail grant must belong to the account that is signed in right now."""
+SERVICES = {"gmail": GMAIL_SCOPE, "calendar": CALENDAR_SCOPE}
+
+
+def _finish_connect(service, request, settings, sessions, expected_user, identity, tokens):
+    """The grant must belong to the account that is signed in right now, and carry the scope asked for."""
+    def done(error=None, ok=False):
+        return _frontend(settings, error, **({service: "connected"} if ok else {}))
+
     session = sessions.get(request.cookies.get(SESSION_COOKIE))
     if session is None or session.user_id != expected_user:
         return _frontend(settings, "invalid_state")
     if "google:" + identity.subject != session.user_id:
-        return _frontend(settings, "gmail_wrong_account")
-    if GMAIL_SCOPE not in str(tokens.get("scope", "")).split():
-        return _frontend(settings, "gmail_scope_missing")
+        return _frontend(settings, f"{service}_wrong_account")
+    if SERVICES[service] not in str(tokens.get("scope", "")).split():
+        return _frontend(settings, f"{service}_scope_missing")
     refresh = tokens.get("refresh_token")
     store: TokenStore = request.app.state.tokens
     if not refresh or not store.available:
-        return _frontend(settings, "gmail_no_refresh")
-    store.save(session.user_id, str(refresh), str(tokens.get("scope", "")))
-    return _frontend(settings, gmail="connected")
+        return _frontend(settings, f"{service}_no_refresh")
+    store.save(session.user_id, str(refresh), str(tokens.get("scope", "")), service)
+    return done(ok=True)
 
 
 @router.get("/gmail/status")
@@ -199,6 +211,60 @@ def gmail_disconnect(
     """Always removes the local token first, so access ends even if Google cannot be reached."""
     stored = tokens.get(identity.user_id)
     tokens.delete(identity.user_id)
+    revoked = bool(stored) and request.app.state.google_oauth.revoke(stored.refresh_token)
+    return {"connected": False, "revoked": revoked}
+
+
+@router.get("/calendar/status")
+def calendar_status(
+    identity: CurrentIdentity = Depends(get_current_identity), tokens: TokenStore = Depends(get_tokens),
+) -> dict[str, object]:
+    google = identity.auth_mode == "google"
+    return {
+        "available": google and tokens.available,
+        "connected": google and tokens.available and tokens.has(identity.user_id, "calendar"),
+        "scope": "calendar.readonly",
+        "sample": identity.auth_mode == "dev",
+    }
+
+
+@router.get("/calendar/connect")
+def calendar_connect(
+    identity: CurrentIdentity = Depends(get_current_identity),
+    settings: Settings = Depends(get_app_settings),
+    sessions: SessionStore = Depends(get_session_store),
+    tokens: TokenStore = Depends(get_tokens),
+):
+    if identity.auth_mode != "google":
+        raise HTTPException(404, "Not found")
+    if not (settings.google_client_id and settings.google_client_secret) or not tokens.available:
+        return _frontend(settings, "calendar_not_configured")
+    pending = sessions.start_login(purpose="calendar", user_id=identity.user_id)
+    response = RedirectResponse(
+        build_authorization_url(
+            settings, pending.state, pending.code_verifier, pending.nonce,
+            scopes=(*SIGN_IN_SCOPES, CALENDAR_SCOPE),
+            # No include_granted_scopes: this token covers Calendar only, so it can be disconnected alone.
+            extra={"access_type": "offline", "prompt": "consent", "login_hint": identity.email},
+        ),
+        status_code=303,
+    )
+    response.set_cookie(
+        OAUTH_STATE_COOKIE, pending.state, max_age=PENDING_LOGIN_MINUTES * 60,
+        httponly=True, secure=settings.secure_cookies, samesite="lax", path=AUTH_PATH,
+    )
+    return response
+
+
+@router.post("/calendar/disconnect")
+def calendar_disconnect(
+    request: Request,
+    identity: CurrentIdentity = Depends(get_current_identity),
+    tokens: TokenStore = Depends(get_tokens),
+) -> dict[str, object]:
+    """Removes the local token first, so access ends even if Google cannot be reached."""
+    stored = tokens.get(identity.user_id, "calendar")
+    tokens.delete(identity.user_id, "calendar")
     revoked = bool(stored) and request.app.state.google_oauth.revoke(stored.refresh_token)
     return {"connected": False, "revoked": revoked}
 

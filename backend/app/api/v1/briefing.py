@@ -1,20 +1,32 @@
 """Daily briefing endpoint."""
 
 from datetime import date
-from fastapi import APIRouter, Depends, Query
+from zoneinfo import ZoneInfo
 
-from app.core.dependencies import CurrentUser, get_briefing_service
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.core.dependencies import CurrentUser, get_briefing_service, get_calendar
 from app.schemas.briefing import BriefingResponse
 from app.services.briefing_service import BriefingService
+from app.utils.dates import DEFAULT_TIME_ZONE
 
 router = APIRouter()
+
+
+def zone_or_422(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(name)
+    except Exception:
+        raise HTTPException(422, "Unknown time zone") from None
 
 
 @router.get("/today", response_model=BriefingResponse)
 def get_today_briefing(
     user: CurrentUser,
     local_date: date = Query(default_factory=date.today),
+    time_zone: str = Query(default=DEFAULT_TIME_ZONE, max_length=64),
     service: BriefingService = Depends(get_briefing_service),
+    calendar=Depends(get_calendar),
 ) -> BriefingResponse:
-    """Combine upcoming schedule events and confirmed tasks for the requested local date."""
-    return service.build_briefing(local_date=local_date, user_id=user)
+    """The day's events and free time (when a calendar is connected) and the user's tasks by urgency."""
+    return service.build_briefing(local_date=local_date, user_id=user, calendar=calendar, zone=zone_or_422(time_zone))

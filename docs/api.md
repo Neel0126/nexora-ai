@@ -74,7 +74,7 @@ Titles are 1–300 characters, source sentences 1–20,000 and deadlines 1–120
 
 ## Status and errors
 
-All API responses include `Cache-Control: no-store`. `GET /health` reports storage mode outside the API prefix. `GET /api/v1/auth/status` reports disconnected Google OAuth. `GET /api/v1/calendar/events` returns 503. The briefing returns all owned tasks, an empty events array and a calendar warning.
+All API responses include `Cache-Control: no-store`. `GET /health` reports storage mode outside the API prefix. `GET /api/v1/auth/status` reports disconnected Google OAuth. `GET /api/v1/calendar/events` returns 503 when no calendar is connected. The briefing returns all owned tasks and, when a calendar is connected, its events, free time and the tasks grouped as overdue, due today and needing a date. See `docs/week-6.md`.
 
 | HTTP status | Meaning |
 | --- | --- |

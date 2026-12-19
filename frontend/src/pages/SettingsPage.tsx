@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { LoaderCircle, ShieldCheck, Trash2 } from "lucide-react";
+import { CalendarPanel } from "../components/CalendarPanel";
 import { GmailPanel } from "../components/GmailPanel";
 import { apiClient } from "../services/api";
 import { getExternalAiConsent, setExternalAiConsent } from "../services/preferences";
@@ -55,6 +56,10 @@ export function SettingsPage() {
             ? result.gmail_revoked ? " Gmail was disconnected and access was revoked at Google."
               : " Gmail was disconnected here. Google could not be reached to revoke access, so also remove Nexora at myaccount.google.com/permissions."
             : " Gmail was not connected."}
+          {result.calendar_disconnected
+            ? result.calendar_revoked ? " Calendar was disconnected and access was revoked at Google."
+              : " Calendar was disconnected here. Google could not be reached to revoke access, so also remove Nexora at myaccount.google.com/permissions."
+            : " Calendar was not connected."}
           {" "}All sessions were ended.
         </p>
         <button className="link mt-4" onClick={() => window.location.reload()}>Continue</button>
@@ -67,6 +72,7 @@ export function SettingsPage() {
       <div className="intro"><div><h1>Settings</h1><p>Your connections, what leaves this app, and your saved data.</p></div></div>
 
       <GmailPanel needsReconnect={false} onChange={() => setVersion(n => n + 1)} />
+      <CalendarPanel onChange={() => setVersion(n => n + 1)} />
 
       <section className="panel mt-6">
         <h2 className="heading"><span className="tile"><ShieldCheck /></span>AI processing</h2>
@@ -92,8 +98,8 @@ export function SettingsPage() {
       <section className="panel mt-6">
         <h2 className="heading"><span className="tile"><Trash2 /></span>Delete my data</h2>
         <p className="mt-3 text-sm">
-          Removes all your saved tasks{summary ? ` (${summary.task_count} now)` : ""}, disconnects Gmail and revokes
-          its access at Google, and signs you out everywhere. Email text is never stored, only the tasks you added.
+          Removes all your saved tasks{summary ? ` (${summary.task_count} now)` : ""}, disconnects Gmail and Calendar and revokes
+          their access at Google, and signs you out everywhere. Email text is never stored, only the tasks you added.
           This cannot be undone.
         </p>
         {loadError && <p role="alert" className="mt-2 text-sm text-red-700">Could not load your account details. <button className="link" onClick={() => setVersion(n => n + 1)}>Retry</button></p>}

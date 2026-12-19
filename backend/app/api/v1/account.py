@@ -1,7 +1,7 @@
 """Account summary and data deletion.
 
 GET    /account/summary  what Nexora holds for the signed-in user and which options exist
-DELETE /account/data     removes saved tasks, disconnects and revokes Gmail, ends every session
+DELETE /account/data     removes saved tasks, disconnects and revokes Gmail and Calendar, ends every session
 """
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -28,6 +28,8 @@ def summary(
         "email": identity.email,
         "task_count": len(tasks.list_tasks(identity.user_id)),
         "gmail_connected": identity.auth_mode == "google" and store.available and store.has(identity.user_id),
+        "calendar_connected": identity.auth_mode == "google" and store.available
+        and store.has(identity.user_id, "calendar"),
         # True only when the server is set up to call Gemini. Nothing is sent without the user's consent.
         "external_ai_available": settings.review_provider == "gemini" and bool(settings.gemini_api_key),
         "storage": request.app.state.storage["driver"],
@@ -47,10 +49,15 @@ def delete_my_data(
     deleted = tasks.delete_all(identity.user_id)
     store = request.app.state.tokens
     stored = store.get(identity.user_id)
+    calendar = store.get(identity.user_id, "calendar")
     store.delete(identity.user_id)
-    revoked = bool(stored) and request.app.state.google_oauth.revoke(stored.refresh_token)
+    store.delete(identity.user_id, "calendar")
+    google = request.app.state.google_oauth
+    revoked = bool(stored) and google.revoke(stored.refresh_token)
+    calendar_revoked = bool(calendar) and google.revoke(calendar.refresh_token)
     sessions.delete_user(identity.user_id)
     response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, secure=settings.secure_cookies,
                            samesite="lax")
     return {"tasks_deleted": deleted, "gmail_disconnected": stored is not None,
-            "gmail_revoked": revoked, "signed_out": True}
+            "gmail_revoked": revoked, "calendar_disconnected": calendar is not None,
+            "calendar_revoked": calendar_revoked, "signed_out": True}

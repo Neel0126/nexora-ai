@@ -21,12 +21,13 @@ AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke"
 GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
 GOOGLE_ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
 SIGN_IN_SCOPES = ("openid", "email", "profile")
-# Requested in later weeks with incremental authorization. Never send or modify scopes.
+# Each is requested separately, only when the user presses Connect. Never send or modify scopes.
 READ_ONLY_SCOPES = (
-    "https://www.googleapis.com/auth/gmail.readonly",
-    "https://www.googleapis.com/auth/calendar.readonly",
+    GMAIL_SCOPE,
+    CALENDAR_SCOPE,
 )
 
 

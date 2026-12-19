@@ -21,6 +21,7 @@ from app.core.config import Settings
 from app.core.sessions import SESSION_COOKIE, Session, SessionStore
 from app.integrations.fake_inbox import FakeInbox
 from app.integrations.gmail import GmailInbox
+from app.integrations.google_calendar import GoogleCalendarClient, SampleCalendar
 from app.repositories.task_repository import TaskRepository
 from app.services.briefing_service import BriefingService
 from app.services.email_service import EmailReviewService
@@ -89,6 +90,21 @@ def get_inbox(
         return GmailInbox(settings, request.app.state.google_oauth, tokens, identity.user_id,
                           request.app.state.gmail_transport)
     return request.app.state.inbox
+
+
+def get_calendar(
+    request: Request, identity: CurrentIdentity = Depends(get_current_identity),
+    settings: Settings = Depends(get_app_settings),
+) -> GoogleCalendarClient | SampleCalendar | None:
+    """The user's own Google Calendar if connected. Test users in dev mode get labelled samples.
+    Everyone else has no calendar, and nothing pretends otherwise."""
+    tokens = request.app.state.tokens
+    if identity.auth_mode == "google" and tokens.available and tokens.has(identity.user_id, "calendar"):
+        return GoogleCalendarClient(settings, request.app.state.google_oauth, tokens, identity.user_id,
+                                    request.app.state.calendar_transport)
+    if identity.auth_mode == "dev":
+        return SampleCalendar()
+    return None
 
 
 def get_review_provider(settings: Settings = Depends(get_app_settings)) -> AIProvider:

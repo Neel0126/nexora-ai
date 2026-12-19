@@ -34,31 +34,36 @@ class TokenStore:
     def available(self) -> bool:
         return self._fernet is not None
 
-    def save(self, user_id: str, refresh_token: str, scope: str) -> None:
+    # Each service ("gmail", "calendar") has its own record, so one can be disconnected alone.
+    @staticmethod
+    def _slot(user_id: str, service: str) -> str:
+        return f"{service}\x00{user_id}"
+
+    def save(self, user_id: str, refresh_token: str, scope: str, service: str = "gmail") -> None:
         if self._fernet is None:
             raise RuntimeError("Token encryption is not configured")
-        payload = json.dumps({"user": user_id, "refresh_token": refresh_token, "scope": scope})
+        payload = json.dumps({"user": user_id, "service": service, "refresh_token": refresh_token, "scope": scope})
         with self._lock:
-            self._records[user_id] = self._fernet.encrypt(payload.encode("utf-8"))
+            self._records[self._slot(user_id, service)] = self._fernet.encrypt(payload.encode("utf-8"))
 
-    def get(self, user_id: str) -> StoredToken | None:
+    def get(self, user_id: str, service: str = "gmail") -> StoredToken | None:
         with self._lock:
-            blob = self._records.get(user_id)
+            blob = self._records.get(self._slot(user_id, service))
         if blob is None or self._fernet is None:
             return None
         try:
             data = json.loads(self._fernet.decrypt(blob))
-            if data.get("user") != user_id:
+            if data.get("user") != user_id or data.get("service", "gmail") != service:
                 raise InvalidToken
             return StoredToken(str(data["refresh_token"]), str(data.get("scope", "")))
         except Exception:
-            self.delete(user_id)  # unreadable or foreign record: treat as disconnected
+            self.delete(user_id, service)  # unreadable or foreign record: treat as disconnected
             return None
 
-    def has(self, user_id: str) -> bool:
+    def has(self, user_id: str, service: str = "gmail") -> bool:
         with self._lock:
-            return user_id in self._records
+            return self._slot(user_id, service) in self._records
 
-    def delete(self, user_id: str) -> None:
+    def delete(self, user_id: str, service: str = "gmail") -> None:
         with self._lock:
-            self._records.pop(user_id, None)
+            self._records.pop(self._slot(user_id, service), None)

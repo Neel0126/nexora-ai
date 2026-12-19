@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { calendarNotice, eventTimeLabel, groupTasks, localDateString, slotLabel } from "../src/services/schedule.ts";
+import { apiClient } from "../src/services/api.ts";
+import { AUTH_ERRORS } from "../src/services/authMessages.ts";
+
+test("the local day is the user's own day, not the UTC day", () => {
+  assert.equal(localDateString(new Date(2026, 11, 19, 0, 5)), "2026-12-19");
+  assert.equal(localDateString(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
+});
+
+test("all-day and timed events are labelled", () => {
+  assert.equal(eventTimeLabel({ id: "1", title: "x", is_all_day: true, start_iso: "2026-12-19", end_iso: "2026-12-20" }), "All day");
+  const label = eventTimeLabel({ id: "2", title: "x", is_all_day: false, start_iso: new Date(2026, 11, 19, 10, 0).toISOString(), end_iso: new Date(2026, 11, 19, 10, 30).toISOString() });
+  assert.equal(label, "10:00–10:30");
+  assert.match(eventTimeLabel({ id: "3", title: "x", is_all_day: false, start_iso: "garbage", end_iso: "garbage" }), /\?/);
+});
+
+test("free slots show their length", () => {
+  const at = (h, m) => new Date(2026, 11, 19, h, m).toISOString();
+  assert.equal(slotLabel({ start_iso: at(10, 30), end_iso: at(14, 0), minutes: 210 }), "10:30–14:00 · 3 h 30 min");
+  assert.equal(slotLabel({ start_iso: at(9, 0), end_iso: at(10, 0), minutes: 60 }), "09:00–10:00 · 1 h");
+  assert.equal(slotLabel({ start_iso: at(9, 0), end_iso: at(9, 30), minutes: 30 }), "09:00–09:30 · 30 min");
+});
+
+test("each calendar state says what is true and never implies a sync that did not happen", () => {
+  assert.equal(calendarNotice("connected"), null);
+  assert.match(calendarNotice("sample").text, /samples/);
+  assert.equal(calendarNotice("reconnect_required").action, "reconnect");
+  assert.match(calendarNotice("unavailable").text, /tasks are shown without it/);
+  assert.equal(calendarNotice("not_connected").action, "connect");
+  assert.equal(calendarNotice(undefined), null);
+});
+
+test("a task appears in only one Today group", () => {
+  const t = id => ({ id, title: id });
+  const groups = groupTasks({ overdue: [t("a")], due_today: [t("a"), t("b")], needs_date: [t("b"), t("c")] });
+  assert.deepEqual([groups.overdue, groups.dueToday, groups.needsDate].map(g => g.map(x => x.id)), [["a"], ["b"], ["c"]]);
+  assert.deepEqual(groupTasks({}), { overdue: [], dueToday: [], needsDate: [] });
+});
+
+test("the Today request carries the user's time zone and Calendar can be disconnected", async () => {
+  const urls = [];
+  globalThis.fetch = async (url, init) => { urls.push([url, init?.method ?? "GET"]); return new Response(JSON.stringify({
+    local_date: "2026-12-19", headline: "", events: [], tasks: [], warnings: [], connected: false, revoked: true }), { status: 200 }); };
+  await apiClient.getTodayBriefing("2026-12-19");
+  assert.match(urls[0][0], /^\/api\/v1\/briefing\/today\?local_date=2026-12-19&time_zone=/);
+  await apiClient.disconnectCalendar();
+  assert.deepEqual(urls[1], ["/api/v1/auth/calendar/disconnect", "POST"]);
+  await apiClient.getCalendarStatus();
+  assert.equal(urls[2][0], "/api/v1/auth/calendar/status");
+});
+
+test("every Calendar sign-in problem has a plain message", () => {
+  for (const code of ["calendar_not_configured", "calendar_wrong_account", "calendar_scope_missing", "calendar_no_refresh"]) {
+    assert.ok(AUTH_ERRORS[code], code);
+  }
+});

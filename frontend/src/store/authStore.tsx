@@ -16,28 +16,18 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
-export const AUTH_ERRORS: Record<string, string> = {
-  access_denied: "Google sign-in was cancelled.",
-  not_allowed: "This Google account is not on the approved test list.",
-  unverified_email: "Google could not verify that email address.",
-  invalid_state: "The sign-in expired. Try again.",
-  invalid_token: "Google sign-in could not be verified. Try again.",
-  token_exchange_failed: "Google sign-in failed. Try again.",
-  not_configured: "Google sign-in is not set up on this server yet.",
-  gmail_not_configured: "Gmail connection is not set up on this server yet.",
-  gmail_wrong_account: "That Google account is not the one you are signed in with. Gmail was not connected.",
-  gmail_scope_missing: "Gmail read-only permission was not granted, so Gmail was not connected.",
-  gmail_no_refresh: "Google did not return long-term access. Try Connect Gmail again.",
-};
+import { AUTH_ERRORS } from "../services/authMessages";
+export { AUTH_ERRORS };
 
 /** Reads and clears ?auth_error= left by the Google callback redirect. */
 function takeCallbackError(): string | null {
   const url = new URL(window.location.href);
   const code = url.searchParams.get("auth_error");
-  const hadGmail = url.searchParams.has("gmail");
+  const hadConnect = url.searchParams.has("gmail") || url.searchParams.has("calendar");
   url.searchParams.delete("gmail");
+  url.searchParams.delete("calendar");
   if (!code) {
-    if (hadGmail) window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (hadConnect) window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     return null;
   }
   url.searchParams.delete("auth_error");

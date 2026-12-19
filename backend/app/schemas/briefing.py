@@ -1,6 +1,8 @@
 """Schemas for the daily briefing endpoint."""
 
 from datetime import date
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.schemas.task import TaskRead
@@ -16,6 +18,19 @@ class CalendarEventSummary(BaseModel):
     is_all_day: bool = False
 
 
+class FreeSlot(BaseModel):
+    """A gap of at least 30 minutes inside working hours."""
+
+    start_iso: str
+    end_iso: str
+    minutes: int
+
+
+# not_connected: no calendar. sample: synthetic events for a test user. connected: the user's Google Calendar.
+# reconnect_required / unavailable: Calendar failed, the tasks are still returned.
+CalendarStatus = Literal["not_connected", "sample", "connected", "reconnect_required", "unavailable"]
+
+
 class BriefingResponse(BaseModel):
     """Combined daily briefing containing schedule events and open tasks."""
 
@@ -23,4 +38,9 @@ class BriefingResponse(BaseModel):
     headline: str
     events: list[CalendarEventSummary]
     tasks: list[TaskRead]
+    calendar_status: CalendarStatus = "not_connected"
+    free_slots: list[FreeSlot] = Field(default_factory=list)
+    overdue: list[TaskRead] = Field(default_factory=list)
+    due_today: list[TaskRead] = Field(default_factory=list)
+    needs_date: list[TaskRead] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)

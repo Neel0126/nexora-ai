@@ -1,24 +1,70 @@
-"""Prioritized tasks for a requested date. Calendar data is unavailable in Week 1."""
+"""The Today view: the day's calendar events, free time and the user's tasks grouped by urgency.
 
-from datetime import date
+A Calendar failure never hides the tasks. The response says what went wrong in calendar_status.
+"""
+
+from datetime import date, datetime
+from typing import Protocol
+from zoneinfo import ZoneInfo
 
 from app.ai.prioritization import prioritize_tasks
-from app.schemas.briefing import BriefingResponse
+from app.integrations.google_calendar import CalendarReconnectRequired, CalendarUnavailable
+from app.schemas.briefing import BriefingResponse, CalendarEventSummary, CalendarStatus
 from app.services.task_service import TaskService
+from app.utils.dates import DEFAULT_TIME_ZONE
+from app.utils.schedule import free_slots
+
+
+class CalendarSource(Protocol):
+    source: str
+
+    def list_events_for_day(self, local_date: date, zone: ZoneInfo) -> list[CalendarEventSummary]: ...
+
+
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}" + ("" if count == 1 else "s")
 
 
 class BriefingService:
     def __init__(self, task_service: TaskService) -> None:
         self._task_service = task_service
 
-    def build_briefing(self, local_date: date, user_id: str) -> BriefingResponse:
+    def build_briefing(
+        self, local_date: date, user_id: str, calendar: CalendarSource | None = None,
+        zone: ZoneInfo | None = None, now: datetime | None = None,
+    ) -> BriefingResponse:
+        zone = zone or ZoneInfo(DEFAULT_TIME_ZONE)
         tasks = prioritize_tasks(self._task_service.list_tasks(user_id))
-        count = sum(not task.completed for task in tasks)
-        noun = "task" if count == 1 else "tasks"
+        open_tasks = [task for task in tasks if not task.completed]
+        today = local_date.isoformat()
+        overdue = sorted((t for t in open_tasks if t.due_date and t.due_date < today), key=lambda t: t.due_date or "")
+        due_today = [t for t in open_tasks if t.due_date == today]
+        needs_date = [t for t in open_tasks if t.due_date is None and t.needs_deadline_review]
+
+        events: list[CalendarEventSummary] = []
+        status: CalendarStatus = "not_connected"
+        warnings: list[str] = []
+        if calendar is None:
+            warnings.append("Calendar is not connected.")
+        else:
+            try:
+                events = calendar.list_events_for_day(local_date, zone)
+                status = "sample" if calendar.source == "sample" else "connected"
+                if status == "sample":
+                    warnings.append("These events are samples, not a real calendar.")
+            except CalendarReconnectRequired:
+                status = "reconnect_required"
+                warnings.append("Calendar access expired. Reconnect it in Settings.")
+            except CalendarUnavailable:
+                status = "unavailable"
+                warnings.append("Calendar could not be reached. Your tasks are shown without it.")
+
+        slots = free_slots(events, local_date, zone, now or datetime.now(zone)) if status in ("connected", "sample") else []
+        headline = f"{_plural(len(open_tasks), 'open task')} as of {today}."
+        if status in ("connected", "sample"):
+            headline += f" {_plural(len(events), 'event')}, {_plural(len(due_today), 'task')} due today"
+            headline += f", {len(overdue)} overdue." if overdue else "."
         return BriefingResponse(
-            local_date=local_date,
-            headline=f"{count} open {noun} as of {local_date.isoformat()}.",
-            events=[],
-            tasks=tasks,
-            warnings=["Calendar is not connected."],
+            local_date=local_date, headline=headline, events=events, tasks=tasks, calendar_status=status,
+            free_slots=slots, overdue=overdue, due_today=due_today, needs_date=needs_date, warnings=warnings,
         )

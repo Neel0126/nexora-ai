@@ -165,7 +165,7 @@ class AccountDeletionTests(unittest.TestCase):
         one = self.sign_in()
         self.assertEqual(one.get(BASE + "/account/summary").json(),
                          {"email": "test1@nexora.test", "task_count": 0, "gmail_connected": False,
-                          "external_ai_available": False, "storage": "in-memory"})
+                          "calendar_connected": False, "external_ai_available": False, "storage": "in-memory"})
         one.post(BASE + "/tasks", json={"title": "A"})
         self.connect(one)
         data = one.get(BASE + "/account/summary").json()
@@ -179,7 +179,7 @@ class AccountDeletionTests(unittest.TestCase):
         self.connect(one)
         result = one.delete(BASE + "/account/data").json()
         self.assertEqual(result, {"tasks_deleted": 2, "gmail_disconnected": True, "gmail_revoked": True,
-                                  "signed_out": True})
+                                  "calendar_disconnected": False, "calendar_revoked": False, "signed_out": True})
         self.assertEqual(self.google.revoked, [REFRESH])
         self.assertIsNone(self.app.state.tokens.get("google:g-1"))
         self.assertEqual(self.app.state.tasks.list_by_user("google:g-1"), [])

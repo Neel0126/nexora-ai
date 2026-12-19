@@ -39,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     key = settings.token_encryption_key or (Fernet.generate_key().decode() if settings.is_development else "")
     application.state.tokens = TokenStore(key)
     application.state.gmail_transport = None  # tests inject an httpx transport
+    application.state.calendar_transport = None
 
     application.add_middleware(
         CORSMiddleware,

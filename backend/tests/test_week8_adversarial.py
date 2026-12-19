@@ -112,3 +112,31 @@ class GeminiRetryTests(unittest.TestCase):
         provider.review(["Please send it."])
         self.assertEqual(calls[0].content, calls[1].content)
         self.assertNotIn("K", str(calls[1].url).split("?")[-1])
+
+
+class HoldoutGuardTests(unittest.TestCase):
+    def test_the_holdout_split_refuses_a_second_run_and_never_runs_without_final(self):
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        from eval import compare
+        self.assertTrue(compare.HOLDOUT_RESULT.name == "holdout_result.json")
+        # Without --final it always refuses.
+        r = subprocess.run([sys.executable, "-m", "eval.compare", "--split", "holdout"], capture_output=True, text=True)
+        self.assertIn("reserved for the final run", r.stderr + r.stdout)
+        # With a result file present, even --final refuses (checked against a temporary copy of the rule).
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "holdout_result.json"
+            fake.write_text("[]")
+            old, compare.HOLDOUT_RESULT = compare.HOLDOUT_RESULT, fake
+            try:
+                import io
+                from contextlib import redirect_stderr
+                import sys as _sys
+                _sys.argv = ["compare", "--split", "holdout", "--final"]
+                with self.assertRaises(SystemExit) as ctx:
+                    compare.main()
+                self.assertIn("already run once", str(ctx.exception))
+            finally:
+                compare.HOLDOUT_RESULT = old

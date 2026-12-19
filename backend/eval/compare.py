@@ -14,6 +14,7 @@ import argparse
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
+import time
 
 from app.ai.providers.gemini import GeminiProvider
 from app.ai.providers.local import LocalProvider
@@ -21,6 +22,8 @@ from app.core.config import Settings
 from app.services.email_service import EmailReviewService
 
 DATA = Path(__file__).with_name("labelled_emails.json")
+# Written by the one allowed holdout run. While it exists, the holdout split refuses to run again.
+HOLDOUT_RESULT = Path(__file__).with_name("holdout_result.json")
 
 
 def _n(text: str | None) -> str:
@@ -71,9 +74,11 @@ def score_case(suggestions: list[dict], expected: list[dict]) -> dict:
     return {"correct": correct, "deadline_wrong": wrong, "false": false, "missed": len(unused), "notes": notes}
 
 
-def evaluate(method: str, service: EmailReviewService, cases: list[dict], consent: bool) -> Result:
+def evaluate(method: str, service: EmailReviewService, cases: list[dict], consent: bool, pause: float = 0) -> Result:
     result = Result(method)
-    for case in cases:
+    for index, case in enumerate(cases):
+        if pause and index:
+            time.sleep(pause)  # eases Gemini rate limits; never changes a score
         review = service.review(case["body"], external_consent=consent)
         counts = score_case([s.model_dump() for s in review.suggestions], case["expected"])
         result.emails += 1
@@ -106,9 +111,12 @@ def main() -> None:
     parser.add_argument("--consent", action="store_true", help="agree to send these synthetic emails to Gemini")
     parser.add_argument("--final", action="store_true", help="required for the holdout split")
     parser.add_argument("--json", type=Path, help="also write results to this file")
+    parser.add_argument("--pause", type=float, default=0, help="seconds to wait between Gemini calls")
     args = parser.parse_args()
     if args.split == "holdout" and not args.final:
         raise SystemExit("The holdout split is reserved for the final run. Add --final to confirm.")
+    if args.split == "holdout" and HOLDOUT_RESULT.exists():
+        raise SystemExit(f"The holdout split was already run once ({HOLDOUT_RESULT.name}). It is not run again.")
     cases = load_cases(args.split)
     results = [evaluate("local-rules", EmailReviewService(LocalProvider()), cases, False)]
     if args.gemini:
@@ -117,14 +125,18 @@ def main() -> None:
             print("Skipping Gemini: set GEMINI_API_KEY and pass --consent (synthetic emails only).")
         else:
             provider = GeminiProvider(settings)
-            results.append(evaluate("gemini", EmailReviewService(provider), cases, True))
+            results.append(evaluate("gemini", EmailReviewService(provider), cases, True, args.pause))
     print(f"Split: {args.split} ({len(cases)} emails)\n")
     print(table(results))
     for r in results:
         print(f"\n{r.method} mistakes ({len(r.examples)}):")
         print("\n".join("  " + e for e in r.examples) or "  none")
+    payload = json.dumps([r.__dict__ for r in results], indent=1)
+    if args.split == "holdout":
+        HOLDOUT_RESULT.write_text(payload, encoding="utf-8")
+        print(f"\nSaved {HOLDOUT_RESULT.name}. The holdout split will not run again.")
     if args.json:
-        args.json.write_text(json.dumps([r.__dict__ for r in results], indent=1), encoding="utf-8")
+        args.json.write_text(payload, encoding="utf-8")
 
 
 if __name__ == "__main__":

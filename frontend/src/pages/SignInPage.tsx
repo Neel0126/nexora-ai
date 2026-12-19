@@ -7,21 +7,23 @@ const DOES = [
   "Reads your mail and calendar with read-only access.",
   "Suggests tasks and deadlines, and shows the sentence each came from.",
   "Keeps only the tasks you approve.",
-  "Puts a task on Google Calendar only if you allow it and press the button.",
+  "Adds a task to a separate Nexora tasks calendar only if you allow it and press the button.",
+  "Uses Gemini, Google’s AI service, only if you turn on a switch for email review, for the daily summary, or both.",
   "Lets you disconnect Gmail or Calendar, or delete everything, in Settings.",
 ];
 
 const NEVER = [
   "Send, change or delete your mail.",
-  "Touch your own calendar events. Task events go to a separate Nexora tasks calendar.",
-  "Send an email to an AI service unless you turn that on.",
+  "Touch your own calendar events.",
+  "Send anything to an AI service while those switches are off.",
   "Follow instructions that are written inside an email.",
 ];
 
 const STEPS = [
   ["Bring an email", "Paste one, or open a message from your connected Gmail inbox."],
   ["Check the suggestions", "Every task shows its source sentence and any deadline. Edit it or reject it."],
-  ["Keep what you approve", "Approved tasks appear on your Calendar, and Daily briefing shows them beside your day."],
+  ["Keep what you approve", "Only approved tasks are saved, and you can give them a time on your calendar."],
+  ["Start your day with a briefing", "See your events and tasks in one list, with what is overdue or due called out first."],
 ] as const;
 
 export function SignInPage() {
@@ -38,8 +40,12 @@ export function SignInPage() {
         <>
           <ButtonLink variant="primary" size="lg" icon={<LogIn />} href="/api/v1/auth/google/login">Continue with Google</ButtonLink>
           <p className="text-[13px] text-muted max-w-md">
-            Google will list what Nexora asks to use: read-only Gmail and read-only Calendar. Test build: only approved test accounts can sign in. If Google says “Access blocked”, ask the developer to add your account as a test user.
+            Read-only access to Gmail and Calendar. This is a test build, so only approved test accounts can sign in.
           </p>
+          <details className="text-[13px] text-muted max-w-md">
+            <summary className="cursor-pointer hover:text-ink">Google says “Access blocked”?</summary>
+            <p className="mt-1.5">Ask the developer to add your Google account as a test user, then try again.</p>
+          </details>
         </>
       )}
       {phase === "signed-out" && status?.mode === "dev" && (
@@ -72,7 +78,7 @@ export function SignInPage() {
             <h1 id="hero-title">Turn email into tasks you approve.</h1>
             <p className="lede">
               Nexora reads an email, suggests the tasks and deadlines in it, and shows the sentence each one came from.
-              Nothing is added until you say so.
+              Nothing is added until you say so. Approved tasks land on your calendar and in a daily briefing.
             </p>
           </div>
           {action}
@@ -94,9 +100,9 @@ export function SignInPage() {
         </section>
 
         <section className="landing-section" aria-labelledby="privacy-title">
-          <h2 id="privacy-title" className="display text-[30px]">You stay in control of your mail.</h2>
+          <h2 id="privacy-title" className="display text-[30px]">You stay in control.</h2>
           <p className="text-muted mt-3 max-w-[56ch] leading-relaxed">
-            This is an early test build. Use test accounts and synthetic email while the team checks it.
+            Access to your mail and calendar is read-only, and every AI feature is off until you switch it on.
           </p>
           <div className="trust">
             <div>
@@ -113,7 +119,7 @@ export function SignInPage() {
 
       <footer className="border-t border-line">
         <div className="container-width py-7 text-[13px] text-muted flex flex-wrap gap-x-6 gap-y-1 justify-between">
-          <span>Nexora is a test build. Suggestions can be wrong, so check every task before you keep it.</span>
+          <span>Early test build: use test accounts and sample email. Suggestions can be wrong, so check every task before you keep it.</span>
           <a href="#start" className="hover:text-accent">Back to top</a>
         </div>
       </footer>

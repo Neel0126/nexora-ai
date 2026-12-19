@@ -1,4 +1,4 @@
-import { Check, Mail, ListChecks } from "lucide-react";
+import { Check, Mail, ListChecks, Sun } from "lucide-react";
 import { useState } from "react";
 import { Button } from "./ui";
 
@@ -16,6 +16,12 @@ const TASKS = {
   budget: { title: "Share the budget with Meera", due: "date not set", dated: false },
 } as const;
 type TaskId = keyof typeof TASKS;
+
+// Sample events for the "Your Friday" strip. They stand in for the Google Calendar events the real app reads.
+const SAMPLE_EVENTS = [
+  { time: "10:00–10:30", title: "Team stand-up" },
+  { time: "14:00–15:30", title: "Design review" },
+];
 const ORDER: TaskId[] = ["form", "budget"];
 
 /** A working example of the product: hover a task to see the sentence it came from, then keep the ones you want. */
@@ -24,6 +30,13 @@ export function LandingDemo() {
   const [picked, setPicked] = useState<Record<TaskId, boolean>>({ form: true, budget: true });
   const [added, setAdded] = useState(false);
   const count = ORDER.filter(id => picked[id]).length;
+  // The day strip only gains tasks after the visitor approves them, like the real Daily briefing.
+  const kept = (id: TaskId) => added && picked[id];
+  const summary = !added
+    ? "Approve a task above and watch it join your day."
+    : [`${SAMPLE_EVENTS.length} events today.`,
+        kept("form") ? "Focus: Send the signed form (due today)." : "Nothing is due today.",
+        kept("budget") ? "1 task still needs a date." : ""].filter(Boolean).join(" ");
 
   return (
     <section className="demo" aria-labelledby="demo-title">
@@ -81,6 +94,22 @@ export function LandingDemo() {
             <Button variant="quiet" size="sm" onClick={() => { setAdded(false); setPicked({ form: true, budget: true }); }}>Start over</Button>
           </>
         )}
+      </div>
+
+      <div className="demo-pane demo-day" aria-live="polite">
+        <p className="demo-label"><Sun size={15} /> Your Friday <span className="font-normal">· sample day</span></p>
+        <ul className="day-list">
+          {kept("form") && (
+            <li className="mine"><span className="t">By 9:00</span><span>{TASKS.form.title}</span><span className="tag">Nexora task</span></li>
+          )}
+          {SAMPLE_EVENTS.map(event => (
+            <li key={event.title}><span className="t">{event.time}</span><span>{event.title}</span><span className="tag">Google Calendar</span></li>
+          ))}
+          {kept("budget") && (
+            <li className="mine"><span className="t">No date</span><span>{TASKS.budget.title}</span><span className="tag">Nexora task</span></li>
+          )}
+        </ul>
+        <p className="demo-hint"><strong className="font-medium text-ink">{summary}</strong>{added && " Written by simple rules, the same way Daily briefing does it."}</p>
       </div>
     </section>
   );

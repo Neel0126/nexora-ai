@@ -214,7 +214,7 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
 .landing-section { padding: 88px 0 0; }
 .landing-section:last-of-type { padding-bottom: 96px; }
 .step-list { display: grid; gap: 0; }
-@media (min-width: 800px) { .step-list { grid-template-columns: repeat(3, 1fr); } }
+.step-list { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .step { padding: 24px 28px 28px 0; border-top: 1px solid #cfc8b6; }
 .step .n { display: block; font-family: var(--font-serif); font-size: 44px; line-height: 1; color: #d9b39c; }
 .step h3 { font-family: var(--font-serif); font-size: 22px; font-weight: 520; margin: 14px 0 8px; }
@@ -400,3 +400,16 @@ dialog.month-dialog::backdrop { background: rgb(31 30 29 / 0.35); }
 /* Section titles on the Settings page */
 .settings-group { font-family: var(--font-serif, "Source Serif 4", Georgia, serif); font-size: 1.2rem; font-weight: 600; margin: 2.25rem 0 0.9rem; color: var(--color-ink); }
 .settings-stack > section { margin: 0; } /* the panels add their own margins elsewhere; here the grid gap spaces them */
+
+/* The "Your Friday" strip under the live example: events and approved tasks in one list */
+.demo-day { background: var(--color-card); border-top: 1px solid var(--color-line); gap: 12px; }
+@media (min-width: 800px) { .demo { grid-template-columns: 1.25fr 1fr; } .demo-day { grid-column: 1 / -1; } }
+.day-list { display: grid; gap: 2px; }
+.day-list li { display: grid; grid-template-columns: 7.5rem 1fr auto; gap: 12px; align-items: baseline; padding: 8px 10px; border-radius: 8px; font-size: 15px; }
+.day-list .t { color: var(--color-muted); font-size: 14px; }
+.day-list .tag { font-size: 12px; color: var(--color-muted); }
+.day-list li.mine { background: var(--color-accent-soft); font-weight: 500; animation: arrive .35s ease-out both; }
+.day-list li.mine .tag { color: var(--color-accent-deep); font-weight: 400; }
+@keyframes arrive { from { opacity: 0; transform: translateY(-4px); } }
+@media (max-width: 560px) { .day-list li { grid-template-columns: 5.6rem 1fr; } .day-list .tag { grid-column: 2; } }
+@media (prefers-reduced-motion: reduce) { .day-list li.mine { animation: none; } }

@@ -78,3 +78,15 @@ export function eventsByDay(events: CalendarEventSummary[]): Map<string, Calenda
 export function gridRange(cells: Array<{ date: string }>): { first: string; last: string } {
   return { first: cells[0].date, last: cells[cells.length - 1].date };
 }
+
+/** How many tasks, and how many distinct Google events, fall inside the month the grid shows.
+ *  Events are counted only when they are visible, so switching them off leaves just the Nexora tasks. */
+export function monthCounts(
+  cells: Cell[], tasks: Map<string, TaskItem[]>, events: Map<string, CalendarEventSummary[]>, showEvents: boolean,
+): { tasks: number; events: number; total: number } {
+  const days = cells.filter(c => c.inMonth).map(c => c.date);
+  const taskCount = days.reduce((sum, day) => sum + (tasks.get(day)?.length ?? 0), 0);
+  const seen = new Set<string>();
+  if (showEvents) for (const day of days) for (const event of events.get(day) ?? []) seen.add(event.id);
+  return { tasks: taskCount, events: seen.size, total: taskCount + seen.size };
+}

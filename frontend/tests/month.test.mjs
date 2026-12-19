@@ -71,3 +71,17 @@ test("a broken event is skipped and a huge one is capped", () => {
 test("the range is the first and last day the grid shows", () => {
   assert.deepEqual(gridRange([{ date: "2026-11-30" }, { date: "2026-12-01" }, { date: "2027-01-03" }]), { first: "2026-11-30", last: "2027-01-03" });
 });
+
+import { monthCounts } from "../src/services/month.ts";
+
+test("the month count adds Google events only while they are shown", () => {
+  const cells = [
+    { date: "2026-11-30", day: 30, inMonth: false }, { date: "2026-12-01", day: 1, inMonth: true },
+    { date: "2026-12-02", day: 2, inMonth: true },
+  ];
+  const tasks = new Map([["2026-11-30", [{ id: "out" }]], ["2026-12-01", [{ id: "a" }, { id: "b" }]]]);
+  const trip = { id: "trip" };
+  const events = new Map([["2026-11-30", [{ id: "out-e" }]], ["2026-12-01", [trip, { id: "e1" }]], ["2026-12-02", [trip]]]);
+  assert.deepEqual(monthCounts(cells, tasks, events, true), { tasks: 2, events: 2, total: 4 }); // days outside the month and repeats of one event are not counted
+  assert.deepEqual(monthCounts(cells, tasks, events, false), { tasks: 2, events: 0, total: 2 });
+});

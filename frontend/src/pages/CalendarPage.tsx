@@ -3,7 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, ListChecks, Mail, X } from "lu
 import { Button, IconButton } from "../components/ui";
 import { TaskRow } from "../components/TaskRow";
 import { apiClient, type RangeStatus } from "../services/api";
-import { dayKey, eventsByDay, gridRange, monthGrid, monthTitle, shiftMonth, tasksByDay, undated } from "../services/month";
+import { dayKey, eventsByDay, gridRange, monthCounts, monthGrid, monthTitle, shiftMonth, tasksByDay, undated } from "../services/month";
 import { eventTimeLabel } from "../services/schedule";
 import { sortTasks } from "../services/taskOrder";
 import { hashForView, viewFromHash, type TaskView } from "../routes";
@@ -91,7 +91,7 @@ export function CalendarPage({ onOpenMessage, onSettings, onReview }: { onOpenMe
     window.addEventListener("popstate", follow);
     return () => window.removeEventListener("popstate", follow);
   }, []);
-  const inMonth = cells.filter(c => c.inMonth).reduce((sum, c) => sum + (byDay.get(c.date)?.length ?? 0), 0);
+  const counts = useMemo(() => monthCounts(cells, byDay, eventDays, showEvents), [cells, byDay, eventDays, showEvents]);
 
   async function toggle(task: TaskItem) {
     setBusy(true);
@@ -146,7 +146,9 @@ export function CalendarPage({ onOpenMessage, onSettings, onReview }: { onOpenMe
       <div className="month-layout">
         <section className="panel month-panel" aria-label={"Calendar for " + monthTitle(year, month)}>
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <h2 className="heading mr-auto" aria-live="polite">{monthTitle(year, month)} <span className="count">{inMonth}</span></h2>
+            <h2 className="heading mr-auto" aria-live="polite">{monthTitle(year, month)} <span className="count" aria-label={counts.total + " in this month"}>{counts.total}</span>
+              {showEvents && counts.events > 0 && <span className="text-sm font-normal text-muted ml-2">{counts.tasks} {counts.tasks === 1 ? "task" : "tasks"} · {counts.events} Google {counts.events === 1 ? "event" : "events"}</span>}
+            </h2>
             <IconButton label="Previous month" onClick={() => setView(v => shiftMonth(v.year, v.month, -1))}><ChevronLeft size={18} /></IconButton>
             <Button variant="quiet" size="sm" onClick={() => setView({ year: today.getFullYear(), month: today.getMonth() })}>Today</Button>
             <IconButton label="Next month" onClick={() => setView(v => shiftMonth(v.year, v.month, 1))}><ChevronRight size={18} /></IconButton>
@@ -183,7 +185,7 @@ export function CalendarPage({ onOpenMessage, onSettings, onReview }: { onOpenMe
             )}
             {showEvents && rangeStatus === "ok" && <span className="text-xs text-muted"><span className="month-key" aria-hidden="true" />Grey items are read from Google Calendar. You cannot change them here.</span>}
           </div>
-          {inMonth === 0 && <p className="text-sm text-muted mt-3">No tasks on a date this month.</p>}
+          {counts.total === 0 && <p className="text-sm text-muted mt-3">{showEvents ? "No tasks or Google events this month." : "No tasks on a date this month."}</p>}
         </section>
 
       </div>

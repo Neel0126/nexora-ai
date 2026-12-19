@@ -107,12 +107,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
   const current = selectedId ? inbox.find(item => item.id === selectedId) : undefined;
   return (
     <>
-      <div className="intro">
-        <div>
-          <h1>Email review</h1>
-          <p>Open a message or paste one. Nexora suggests tasks and you decide which to keep.</p>
-        </div>
-      </div>
+      <h1 className="sr-only">Email review</h1>
       {needsReconnect && (
         <p role="alert" className="mb-4 text-sm text-red-700">
           Gmail access has expired, so sample messages are shown. Reconnect Gmail in Settings.

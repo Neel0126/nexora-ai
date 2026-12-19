@@ -294,3 +294,5 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
 .mail-main .editor { min-height: 260px; }
 @media (max-width: 899px) { .inbox-list { max-height: 260px; } }
 .inbox-head .heading { white-space: nowrap; font-size: 18px; gap: 10px; min-width: 0; }
+.mail-layout { margin-top: 24px; }
+@media (min-width: 900px) { .inbox-panel { top: 92px; } }

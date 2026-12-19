@@ -7,12 +7,13 @@ const DOES = [
   "Reads your mail and calendar with read-only access.",
   "Suggests tasks and deadlines, and shows the sentence each came from.",
   "Keeps only the tasks you approve.",
+  "Puts a task on Google Calendar only if you allow it and press the button.",
   "Lets you disconnect Gmail or Calendar, or delete everything, in Settings.",
 ];
 
 const NEVER = [
   "Send, change or delete your mail.",
-  "Create or change calendar events.",
+  "Touch your own calendar events. Task events go to a separate Nexora tasks calendar.",
   "Send an email to an AI service unless you turn that on.",
   "Follow instructions that are written inside an email.",
 ];

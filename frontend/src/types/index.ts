@@ -56,6 +56,10 @@ export interface TaskItem {
   source_sentence: string | null;
   deadline_text: string | null;
   due_date?: string | null;
+  /** A time block the person chose (ISO with offset), and the Google Calendar event if they added one. */
+  scheduled_start?: string | null;
+  scheduled_end?: string | null;
+  calendar_event_id?: string | null;
   needs_deadline_review: boolean;
   completed: boolean;
   created_at: string;
@@ -97,6 +101,7 @@ export interface DailyBriefing {
   overdue?: TaskItem[];
   due_today?: TaskItem[];
   needs_date?: TaskItem[];
+  scheduled?: TaskItem[];
   summary?: BriefingSummary;
   warnings: string[];
 }
@@ -108,11 +113,20 @@ export interface CalendarStatus {
   sample: boolean;
 }
 
+/** Permission to add task events to a separate Nexora tasks calendar. Separate from reading the calendar. */
+export interface CalendarWriteStatus {
+  available: boolean;
+  connected: boolean;
+  scope: string;
+  sample: boolean;
+}
+
 export interface AccountSummary {
   email: string;
   task_count: number;
   gmail_connected: boolean;
   calendar_connected?: boolean;
+  calendar_write_connected?: boolean;
   external_ai_available: boolean;
   storage: string;
 }
@@ -123,6 +137,9 @@ export interface DeleteDataResult {
   gmail_revoked: boolean;
   calendar_disconnected?: boolean;
   calendar_revoked?: boolean;
+  calendar_write_disconnected?: boolean;
+  calendar_write_revoked?: boolean;
+  task_calendar_removed?: boolean;
   signed_out: boolean;
 }
 
@@ -131,4 +148,7 @@ export interface TaskChanges {
   deadline_text?: string | null;
   due_date?: string | null;
   completed?: boolean;
+  /** Set or cleared together. */
+  scheduled_start?: string | null;
+  scheduled_end?: string | null;
 }

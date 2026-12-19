@@ -79,7 +79,7 @@ Try the [16 labelled regression emails](backend/tests/emails.json). In the inter
 | Task list | Save confirmed tasks in MongoDB by signed-in user | Flag missing or unclear deadlines for review | Rejecting creates nothing. Confirming twice saves one task. A second user cannot access it |
 | Today view | Add read-only Google Calendar and display local dates | Combine upcoming events and confirmed tasks into an on-demand briefing | Display the correct local day, including empty schedules. Show an error if sync fails |
 
-Before using personal data, protect OAuth tokens, restrict access per user, support disconnect and deletion, and explain any external AI processing. Treat all email content as untrusted data. Keep send and calendar write permissions disabled.
+Before using personal data, protect OAuth tokens, restrict access per user, support disconnect and deletion, and explain any external AI processing. Treat all email content as untrusted data. Keep email sending disabled. Calendar writing is off until a person allows it, and then limited to a separate Nexora tasks calendar (see [scheduling](docs/scheduling.md)).
 
 ## Later
 

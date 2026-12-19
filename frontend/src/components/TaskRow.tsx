@@ -2,9 +2,10 @@ import { useState } from "react";
 import { ChevronDown, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { Button, IconButton } from "./ui";
 import { Deadline } from "./SuggestionList";
+import { TaskSchedule } from "./TaskSchedule";
 import { apiClient } from "../services/api";
 import { editProblem, type Edit } from "../services/review";
-import type { TaskItem } from "../types";
+import type { CalendarWriteStatus, FreeSlot, TaskItem } from "../types";
 
 interface TaskRowProps {
   task: TaskItem;
@@ -14,9 +15,11 @@ interface TaskRowProps {
   onDeleted: (id: string) => void;
   /** Opens the email this task came from. Only offered for tasks that came from an inbox message. */
   onOpenMessage?: (messageId: string) => void;
+  /** When given, the row can set a time block and put it on Google Calendar. */
+  scheduling?: { calendar: CalendarWriteStatus | null; slots: FreeSlot[]; onOpenSettings?: () => void };
 }
 
-export function TaskRow({ task, busy, onToggle, onSaved, onDeleted, onOpenMessage }: TaskRowProps) {
+export function TaskRow({ task, busy, onToggle, onSaved, onDeleted, onOpenMessage, scheduling }: TaskRowProps) {
   const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
   const [source, setSource] = useState(false);
   const [draft, setDraft] = useState<Edit>({ title: task.title, deadline: task.deadline_text ?? "", due: task.due_date ?? "" });
@@ -91,6 +94,10 @@ export function TaskRow({ task, busy, onToggle, onSaved, onDeleted, onOpenMessag
           )}
         </div>
       )}
+      {scheduling && !task.completed && mode === "view" && (
+        <TaskSchedule task={task} slots={scheduling.slots} calendar={scheduling.calendar} disabled={busy || working}
+          onChanged={onSaved} onOpenSettings={scheduling.onOpenSettings} />
+      )}
       {mode === "edit" && (
         <div className="ml-8 mt-3 flex flex-col gap-2">
           <label className="text-xs text-muted flex flex-col gap-1">Task title
@@ -114,7 +121,7 @@ export function TaskRow({ task, busy, onToggle, onSaved, onDeleted, onOpenMessag
       )}
       {mode === "delete" && (
         <div className="ml-8 mt-3 flex flex-wrap items-center gap-4 text-sm" role="alertdialog" aria-label={"Delete " + task.title}>
-          <span>Delete this task? This cannot be undone.</span>
+          <span>{task.calendar_event_id ? "Delete this task and its Google Calendar event? This cannot be undone." : "Delete this task? This cannot be undone."}</span>
           <Button variant="danger" solid size="sm" loading={working} onClick={() => void remove()}>Delete</Button>
           <Button variant="ghost" size="sm" disabled={working} onClick={() => setMode("view")}>Keep it</Button>
         </div>

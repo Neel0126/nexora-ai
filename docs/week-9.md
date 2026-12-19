@@ -1,6 +1,6 @@
 # Week 9: private pilot deployment
 
-Goal: a small, private copy of Nexora on a public https address that only approved test users can sign in to. Use test accounts and synthetic mail first. Email sending and calendar changes stay disabled.
+Goal: a small, private copy of Nexora on a public https address that only approved test users can sign in to. Use test accounts and synthetic mail first. Email sending stays disabled. Calendar changes are off unless a person allows adding task events (see `docs/scheduling.md`).
 
 ## What was built (and tested locally)
 

@@ -1,4 +1,4 @@
-import type { AccountSummary, CalendarStatus, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
+import type { AccountSummary, CalendarStatus, CalendarWriteStatus, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
 
 const API_BASE = "/api/v1";
 
@@ -50,6 +50,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 409) {
     const detail = await response.json().then(body => body?.detail, () => null);
     if (detail === "gmail_reconnect_required") throw new GmailReconnectError();
+    const calendarProblems: Record<string, string> = {
+      calendar_reconnect_required: "Google no longer lets Nexora add events. Allow it again in Settings.",
+      calendar_write_not_connected: "Allow Nexora to add events in Settings first.",
+      remove_from_calendar_first: "Remove the event from Google Calendar first, then take off the time.",
+      schedule_required: "Give the task a time first.",
+    };
+    if (typeof detail === "string" && calendarProblems[detail]) throw new Error(calendarProblems[detail]);
   }
   if (response.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
   if (response.status === 502) {
@@ -157,6 +164,27 @@ export const apiClient = {
     const zone = browserTimeZone();
     return request<DailyBriefing>("/briefing/today?local_date=" + encodeURIComponent(localDate)
       + (zone ? "&time_zone=" + encodeURIComponent(zone) : ""), { signal });
+  },
+  /** Sets the task's time block. Nothing is sent to Google. */
+  setTaskSchedule(id: string, start: string, end: string) {
+    return this.updateTask(id, { scheduled_start: start, scheduled_end: end });
+  },
+  clearTaskSchedule(id: string) {
+    return this.updateTask(id, { scheduled_start: null, scheduled_end: null });
+  },
+  /** Adds the task's time block to the Nexora tasks calendar, or updates the event already there. */
+  addTaskToCalendar(id: string) {
+    const zone = browserTimeZone();
+    return request<TaskItem>("/tasks/" + encodeURIComponent(id) + "/calendar" + (zone ? "?time_zone=" + encodeURIComponent(zone) : ""), { method: "PUT" });
+  },
+  removeTaskFromCalendar(id: string) {
+    return request<TaskItem>("/tasks/" + encodeURIComponent(id) + "/calendar", { method: "DELETE" });
+  },
+  getCalendarWriteStatus(signal?: AbortSignal) {
+    return request<CalendarWriteStatus>("/auth/calendar-write/status", { signal });
+  },
+  disconnectCalendarWrite() {
+    return request<{ connected: boolean; revoked: boolean }>("/auth/calendar-write/disconnect", { method: "POST" });
   },
   getCalendarStatus(signal?: AbortSignal) {
     return request<CalendarStatus>("/auth/calendar/status", { signal });

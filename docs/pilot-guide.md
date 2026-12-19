@@ -6,7 +6,7 @@ Thank you for trying Nexora. It is an early test copy. Please use a test account
 
 **What it reads.**
 - Only what you choose: an email you paste, or mail you fetch after pressing Connect Gmail. Gmail access is read-only. Nexora cannot send, delete or change mail.
-- If you press Connect Calendar, it reads your events (read-only) to show your day and free time. It cannot create or change events.
+- If you press Connect Calendar, it reads your events (read-only) to show your day and free time. It cannot create or change events. Putting a task on Google Calendar is a separate, optional permission (Settings, Allow adding events). It reaches only a calendar called Nexora tasks that Nexora creates, and an event is added only when you press the button on a task.
 
 **Where it goes.** Your data stays on the pilot server and its database. Email text is analysed on the server with simple rules and is not sent to an AI service during this pilot. Connection tokens are stored encrypted.
 

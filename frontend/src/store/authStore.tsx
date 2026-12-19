@@ -23,9 +23,10 @@ export { AUTH_ERRORS };
 function takeCallbackError(): string | null {
   const url = new URL(window.location.href);
   const code = url.searchParams.get("auth_error");
-  const hadConnect = url.searchParams.has("gmail") || url.searchParams.has("calendar");
+  const hadConnect = url.searchParams.has("gmail") || url.searchParams.has("calendar") || url.searchParams.has("calendar_write");
   url.searchParams.delete("gmail");
   url.searchParams.delete("calendar");
+  url.searchParams.delete("calendar_write");
   if (!code) {
     if (hadConnect) window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     return null;

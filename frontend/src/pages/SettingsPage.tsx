@@ -2,6 +2,7 @@ import { Button } from "../components/ui";
 import { useEffect, useState } from "react";
 import { ShieldCheck, Trash2 } from "lucide-react";
 import { CalendarPanel } from "../components/CalendarPanel";
+import { CalendarWritePanel } from "../components/CalendarWritePanel";
 import { GmailPanel } from "../components/GmailPanel";
 import { apiClient } from "../services/api";
 import { getExternalAiConsent, setExternalAiConsent } from "../services/preferences";
@@ -61,6 +62,11 @@ export function SettingsPage() {
             ? result.calendar_revoked ? " Calendar was disconnected and access was revoked at Google."
               : " Calendar was disconnected here. Google could not be reached to revoke access, so also remove Nexora at myaccount.google.com/permissions."
             : " Calendar was not connected."}
+          {result.calendar_write_disconnected
+            ? result.task_calendar_removed
+              ? " The Nexora tasks calendar was removed from Google Calendar."
+              : " Adding events was turned off, but the Nexora tasks calendar could not be removed. Delete it in Google Calendar if you want it gone."
+            : ""}
           {" "}All sessions were ended.
         </p>
         <Button variant="primary" className="mt-4" onClick={() => window.location.reload()}>Continue</Button>
@@ -74,6 +80,7 @@ export function SettingsPage() {
 
       <GmailPanel needsReconnect={false} onChange={() => setVersion(n => n + 1)} />
       <CalendarPanel onChange={() => setVersion(n => n + 1)} />
+      <CalendarWritePanel onChange={() => setVersion(n => n + 1)} />
 
       <section className="panel mt-6">
         <h2 className="heading"><span className="tile"><ShieldCheck /></span>AI processing</h2>
@@ -99,7 +106,7 @@ export function SettingsPage() {
       <section className="panel mt-6">
         <h2 className="heading"><span className="tile"><Trash2 /></span>Delete my data</h2>
         <p className="mt-3 text-sm">
-          Removes all your saved tasks{summary ? ` (${summary.task_count} now)` : ""}, disconnects Gmail and Calendar and revokes
+          Removes all your saved tasks{summary ? ` (${summary.task_count} now)` : ""}, disconnects Gmail and Calendar, removes the Nexora tasks calendar if you made one, revokes
           their access at Google, and signs you out everywhere. Email text is never stored, only the tasks you added.
           This cannot be undone.
         </p>

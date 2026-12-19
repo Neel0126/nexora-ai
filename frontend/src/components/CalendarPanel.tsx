@@ -5,7 +5,7 @@ import { apiClient } from "../services/api";
 import { useAuth } from "../store/authStore";
 import type { CalendarStatus } from "../types";
 
-/** Read-only Google Calendar connection. Separate from Gmail, so either can be used or removed alone. */
+/** Read-only Google Calendar connection (it shows your day). Separate from Gmail, so either can be used or removed alone. */
 export function CalendarPanel({ onChange }: { onChange?: () => void }) {
   const { status, error } = useAuth();
   const [calendar, setCalendar] = useState<CalendarStatus | null>(null);
@@ -49,7 +49,7 @@ export function CalendarPanel({ onChange }: { onChange?: () => void }) {
       {google && !calendar.available && <p className="text-sm text-muted">Calendar is not set up on this server.</p>}
       {google && calendar.available && calendar.connected && (
         <>
-          <p className="text-sm">Calendar connected (read-only). Nexora never creates, changes or deletes events.</p>
+          <p className="text-sm">Calendar connected (read-only). Nexora never changes your own events. Adding task events is a separate choice below.</p>
           <Button variant="quiet" size="sm" className="ml-auto" loading={busy} icon={<Unplug />} onClick={() => void disconnect()}>
             Disconnect
           </Button>
@@ -57,7 +57,7 @@ export function CalendarPanel({ onChange }: { onChange?: () => void }) {
       )}
       {google && calendar.available && !calendar.connected && (
         <>
-          <p className="text-sm text-muted">Show today's events and free time. Read-only access to your primary calendar. Event titles are only displayed, never acted on.</p>
+          <p className="text-sm text-muted">Show today's events and free time. Read-only access to your calendar. Event titles are only displayed, never acted on.</p>
           <ButtonLink variant="primary" size="sm" className="ml-auto" href="/api/v1/auth/calendar/connect">Connect Calendar</ButtonLink>
         </>
       )}

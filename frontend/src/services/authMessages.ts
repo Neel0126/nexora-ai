@@ -15,4 +15,8 @@ export const AUTH_ERRORS: Record<string, string> = {
   calendar_wrong_account: "That Google account is not the one you are signed in with. Calendar was not connected.",
   calendar_scope_missing: "Calendar read-only permission was not granted, so Calendar was not connected.",
   calendar_no_refresh: "Google did not return long-term access. Try Connect Calendar again.",
+  calendar_write_not_configured: "Adding events is not set up on this server yet.",
+  calendar_write_wrong_account: "That Google account is not the one you are signed in with. Nothing was allowed.",
+  calendar_write_scope_missing: "The permission to add events was not granted, so nothing was allowed.",
+  calendar_write_no_refresh: "Google did not return long-term access. Try allowing it again.",
 };

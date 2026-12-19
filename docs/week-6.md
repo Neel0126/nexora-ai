@@ -24,7 +24,7 @@
 
 ## Data boundary
 
-Calendar changes stay disabled: the client only makes GET requests (a test checks the method), and no write scope is ever requested. Calendar titles are untrusted text, like email. Nothing from the calendar goes to an external AI model. Real Google testing uses the approved test accounts only.
+The read client only makes GET requests (a test checks the method) and requests no write scope. Adding task events is a separate, later feature with its own permission, see `docs/scheduling.md`. Calendar titles are untrusted text, like email. Nothing from the calendar goes to an external AI model. Real Google testing uses the approved test accounts only.
 
 ## Before using a real calendar
 

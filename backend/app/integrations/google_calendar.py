@@ -17,6 +17,8 @@ from app.schemas.briefing import CalendarEventSummary
 
 API = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 MAX_EVENTS = 50
+MAX_RANGE_EVENTS = 250
+MAX_RANGE_DAYS = 42  # a month view: six weeks
 TITLE_LENGTH = 200
 
 
@@ -74,10 +76,18 @@ class GoogleCalendarClient:
             raise CalendarUnavailable from None
 
     def list_events_for_day(self, local_date: date, zone: ZoneInfo) -> list[CalendarEventSummary]:
-        begins, ends = day_bounds(local_date, zone)
+        return self._list(local_date, local_date + timedelta(days=1), zone, MAX_EVENTS)
+
+    def list_events_between(self, first: date, last_exclusive: date, zone: ZoneInfo) -> list[CalendarEventSummary]:
+        """Events from the start of `first` up to the start of `last_exclusive`, in the person's zone."""
+        return self._list(first, last_exclusive, zone, MAX_RANGE_EVENTS)
+
+    def _list(self, first: date, last_exclusive: date, zone: ZoneInfo, limit: int) -> list[CalendarEventSummary]:
+        begins = datetime.combine(first, time.min, zone)
+        ends = datetime.combine(last_exclusive, time.min, zone)
         params = {
             "timeMin": begins.isoformat(), "timeMax": ends.isoformat(), "singleEvents": "true",
-            "orderBy": "startTime", "maxResults": MAX_EVENTS, "timeZone": str(zone),
+            "orderBy": "startTime", "maxResults": limit, "timeZone": str(zone),
             "fields": "items(id,status,summary,start,end)",
         }
         try:
@@ -108,6 +118,26 @@ class SampleCalendar:
     """Synthetic, clearly labelled events for development test users. Never shown as a real calendar."""
 
     source = "sample"
+
+    def list_events_between(self, first: date, last_exclusive: date, zone: ZoneInfo) -> list[CalendarEventSummary]:
+        """A few labelled samples: a stand-up on Mondays, a review on Thursdays and a holiday on the 25th."""
+        events: list[CalendarEventSummary] = []
+        day = first
+        while day < last_exclusive:
+            def at(hour: int, minute: int = 0, day=day) -> str:
+                return datetime.combine(day, time(hour, minute), zone).isoformat()
+            if day.weekday() == 0:
+                events.append(CalendarEventSummary(id=f"sample-standup-{day}", title="Team stand-up (sample)",
+                                                   start_iso=at(10), end_iso=at(10, 30)))
+            if day.weekday() == 3:
+                events.append(CalendarEventSummary(id=f"sample-review-{day}", title="Design review (sample)",
+                                                   start_iso=at(14), end_iso=at(15, 30)))
+            if day.day == 25:
+                events.append(CalendarEventSummary(id=f"sample-holiday-{day}", title="Campus holiday (sample)",
+                                                   is_all_day=True, start_iso=day.isoformat(),
+                                                   end_iso=(day + timedelta(days=1)).isoformat()))
+            day += timedelta(days=1)
+        return events
 
     def list_events_for_day(self, local_date: date, zone: ZoneInfo) -> list[CalendarEventSummary]:
         def at(hour: int, minute: int = 0) -> str:

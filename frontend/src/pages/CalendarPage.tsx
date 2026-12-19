@@ -2,13 +2,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button, IconButton } from "../components/ui";
 import { TaskRow } from "../components/TaskRow";
-import { apiClient } from "../services/api";
-import { dayKey, monthGrid, monthTitle, shiftMonth, tasksByDay, undated } from "../services/month";
+import { apiClient, type RangeStatus } from "../services/api";
+import { dayKey, eventsByDay, gridRange, monthGrid, monthTitle, shiftMonth, tasksByDay, undated } from "../services/month";
+import { eventTimeLabel } from "../services/schedule";
 import { useAppStore } from "../store/appStore";
-import type { CalendarWriteStatus, TaskItem } from "../types";
+import type { CalendarEventSummary, CalendarWriteStatus, TaskItem } from "../types";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const SHOWN_PER_DAY = 3;
+const SHOW_EVENTS_KEY = "nexora.month.showEvents";
+
+const RANGE_NOTES: Record<Exclude<RangeStatus, "ok">, string> = {
+  not_connected: "Google Calendar is not connected, so only your tasks are shown.",
+  reconnect_required: "Google Calendar access expired, so only your tasks are shown.",
+  unavailable: "Google Calendar could not be reached, so only your tasks are shown.",
+};
 
 /** Every task of the month on a calendar. Pick one to open it, edit it, set its time or add it to Google Calendar. */
 export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: string) => void; onSettings: () => void }) {
@@ -21,6 +29,10 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [showEvents, setShowEvents] = useState(() => { try { return localStorage.getItem(SHOW_EVENTS_KEY) !== "off"; } catch { return true; } });
+  const [events, setEvents] = useState<CalendarEventSummary[]>([]);
+  const [rangeStatus, setRangeStatus] = useState<RangeStatus | "loading">("loading");
+  const [eventOpen, setEventOpen] = useState<CalendarEventSummary | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,11 +43,29 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
   }, [refresh]);
 
   const cells = useMemo(() => monthGrid(year, month), [year, month]);
+
+  // Read-only events for the days on screen. Nothing is stored. A failure leaves the tasks as they are.
+  useEffect(() => {
+    if (!showEvents) { setEvents([]); return; }
+    const controller = new AbortController();
+    const { first, last } = gridRange(cells);
+    setRangeStatus("loading");
+    apiClient.getCalendarRange(first, last, controller.signal)
+      .then(result => { setEvents(result.events); setRangeStatus(result.status); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [cells, showEvents]);
+
+  function changeShowEvents(next: boolean) {
+    setShowEvents(next);
+    try { localStorage.setItem(SHOW_EVENTS_KEY, next ? "on" : "off"); } catch { /* the choice just is not remembered */ }
+  }
+  const eventDays = useMemo(() => eventsByDay(events), [events]);
   const byDay = useMemo(() => tasksByDay(tasks), [tasks]);
   const noDay = useMemo(() => undated(tasks), [tasks]);
   const selected = tasks.find(t => t.id === selectedId) ?? null;
   const todayKey = dayKey(today);
-  const open = !!selected || !!day;
+  const open = !!selected || !!day || !!eventOpen;
 
   // The native dialog gives focus handling, Escape to close and a backdrop. It follows the selection.
   useEffect(() => {
@@ -45,7 +75,7 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
     if (!open && el.open) el.close();
   }, [open]);
 
-  function close() { setSelectedId(null); setDay(null); }
+  function close() { setSelectedId(null); setDay(null); setEventOpen(null); }
   const inMonth = cells.filter(c => c.inMonth).reduce((sum, c) => sum + (byDay.get(c.date)?.length ?? 0), 0);
 
   async function toggle(task: TaskItem) {
@@ -58,6 +88,13 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
       aria-pressed={task.id === selectedId} title={task.title} onClick={() => setSelectedId(task.id)}>
       {task.scheduled_start && <span className="month-time">{new Date(task.scheduled_start).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>}
       <span className="month-title">{task.title}</span>
+    </button>
+  );
+
+  const eventChip = (event: CalendarEventSummary, day: string) => (
+    <button key={event.id + day} type="button" className="month-event" title={event.title} onClick={() => setEventOpen(event)}>
+      {!event.is_all_day && <span className="month-time">{eventTimeLabel(event).slice(0, 5)}</span>}
+      <span className="month-title">{event.title}</span>
     </button>
   );
 
@@ -77,16 +114,33 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
             {WEEKDAYS.map(name => <div key={name} className="month-head" role="columnheader">{name}</div>)}
             {cells.map(cell => {
               const list = byDay.get(cell.date) ?? [];
-              const extra = list.length - SHOWN_PER_DAY;
+              const dayEvents = showEvents ? eventDays.get(cell.date) ?? [] : [];
+              const room = Math.max(0, SHOWN_PER_DAY - list.length);
+              const extra = list.length + dayEvents.length - SHOWN_PER_DAY;
               return (
-                <div key={cell.date} role="gridcell" aria-label={cell.date + (list.length ? `, ${list.length} tasks` : "")}
+                <div key={cell.date} role="gridcell" aria-label={cell.date + (list.length ? `, ${list.length} tasks` : "") + (dayEvents.length ? `, ${dayEvents.length} Google events` : "")}
                   className={"month-cell" + (cell.inMonth ? "" : " out") + (cell.date === todayKey ? " today" : "")}>
                   <span className="month-day">{cell.day}</span>
                   {list.slice(0, SHOWN_PER_DAY).map(chip)}
+                  {dayEvents.slice(0, room).map(event => eventChip(event, cell.date))}
                   {extra > 0 && <button type="button" className="month-more" onClick={() => setDay(cell.date)}>+{extra} more</button>}
                 </div>
               );
             })}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-sm">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={showEvents} onChange={event => changeShowEvents(event.target.checked)} />
+              Show Google Calendar events
+            </label>
+            {showEvents && rangeStatus === "loading" && <span role="status" className="text-xs text-muted">Loading events…</span>}
+            {showEvents && rangeStatus !== "ok" && rangeStatus !== "loading" && (
+              <span role="status" className="text-xs text-muted">
+                {RANGE_NOTES[rangeStatus]}{" "}
+                {rangeStatus !== "unavailable" && <Button variant="text" size="sm" onClick={onSettings}>Open Settings</Button>}
+              </span>
+            )}
+            {showEvents && rangeStatus === "ok" && <span className="text-xs text-muted"><span className="month-key" aria-hidden="true" />Grey items are read from Google Calendar. You cannot change them here.</span>}
           </div>
           {inMonth === 0 && <p className="text-sm text-muted mt-3">No tasks on a date this month.</p>}
         </section>
@@ -99,11 +153,11 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
           <div className="month-undated mt-3">{noDay.map(chip)}</div>
         </section>
       )}
-      <dialog ref={dialog} className="month-dialog" aria-label={selected ? "Task: " + selected.title : "Tasks on " + (day ?? "")}
+      <dialog ref={dialog} className="month-dialog" aria-label={selected ? "Task: " + selected.title : eventOpen ? "Event: " + eventOpen.title : "Tasks on " + (day ?? "")}
         onClose={close} onClick={event => { if (event.target === dialog.current) close(); }}>
         <div className="flex items-center gap-2 mb-3">
           <h2 className="heading mr-auto">
-            {selected ? "Task" : day ? new Date(day + "T00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : ""}
+            {selected ? "Task" : eventOpen ? "Google Calendar event" : day ? new Date(day + "T00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : ""}
           </h2>
           <IconButton label="Close" onClick={close}><X size={16} /></IconButton>
         </div>
@@ -114,7 +168,19 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
               scheduling={{ calendar: writeStatus, slots: [], onOpenSettings: onSettings }} />
           </ul>
         )}
-        {!selected && day && <div className="grid gap-1.5">{(byDay.get(day) ?? []).map(chip)}</div>}
+        {!selected && eventOpen && (
+          <div className="text-sm">
+            <p className="font-medium text-base">{eventOpen.title}</p>
+            <p className="mt-1 text-muted">{eventOpen.is_all_day ? "All day" : eventTimeLabel(eventOpen)}</p>
+            <p className="mt-3 text-xs text-muted">Read from your Google Calendar. Nexora only shows it and cannot change it. Edit it in Google Calendar.</p>
+          </div>
+        )}
+        {!selected && !eventOpen && day && (
+          <div className="grid gap-1.5">
+            {(byDay.get(day) ?? []).map(chip)}
+            {(showEvents ? eventDays.get(day) ?? [] : []).map(event => eventChip(event, day))}
+          </div>
+        )}
       </dialog>
     </>
   );

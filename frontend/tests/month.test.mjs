@@ -44,3 +44,30 @@ test("moving between months wraps the year", () => {
   assert.deepEqual(shiftMonth(2026, 11, 1), { year: 2027, month: 0 });
   assert.deepEqual(shiftMonth(2026, 0, -1), { year: 2025, month: 11 });
 });
+
+import { eventsByDay, gridRange } from "../src/services/month.ts";
+
+test("events are grouped by day, all-day first, and a multi-day event fills each of its days", () => {
+  const at = (d, h) => new Date(2026, 11, d, h, 0).toISOString();
+  const map = eventsByDay([
+    { id: "a", title: "Late", is_all_day: false, start_iso: at(21, 15), end_iso: at(21, 16) },
+    { id: "b", title: "Early", is_all_day: false, start_iso: at(21, 9), end_iso: at(21, 10) },
+    { id: "c", title: "Trip", is_all_day: true, start_iso: "2026-12-20", end_iso: "2026-12-23" },
+  ]);
+  assert.deepEqual(map.get("2026-12-21").map(e => e.id), ["c", "b", "a"]);
+  assert.deepEqual([...map.keys()].sort(), ["2026-12-20", "2026-12-21", "2026-12-22"]); // the end date is exclusive
+});
+
+test("a broken event is skipped and a huge one is capped", () => {
+  const map = eventsByDay([
+    { id: "x", title: "Bad", is_all_day: false, start_iso: "garbage", end_iso: "garbage" },
+    { id: "y", title: "Bad day", is_all_day: true, start_iso: "nope", end_iso: "nope" },
+    { id: "z", title: "Forever", is_all_day: true, start_iso: "2026-01-01", end_iso: "2030-01-01" },
+  ]);
+  assert.equal(map.has("garbage"), false);
+  assert.equal(map.size, 42);
+});
+
+test("the range is the first and last day the grid shows", () => {
+  assert.deepEqual(gridRange([{ date: "2026-11-30" }, { date: "2026-12-01" }, { date: "2027-01-03" }]), { first: "2026-11-30", last: "2027-01-03" });
+});

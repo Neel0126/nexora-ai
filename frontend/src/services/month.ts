@@ -1,4 +1,4 @@
-import type { TaskItem } from "../types";
+import type { CalendarEventSummary, TaskItem } from "../types";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -50,3 +50,31 @@ export function shiftMonth(year: number, month: number, by: number): { year: num
 
 export const monthTitle = (year: number, month: number) =>
   new Date(year, month, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+/** Calendar events grouped by day, in time order with all-day events first. A multi-day all-day event appears on each of its days. */
+export function eventsByDay(events: CalendarEventSummary[]): Map<string, CalendarEventSummary[]> {
+  const byDay = new Map<string, CalendarEventSummary[]>();
+  const add = (day: string, event: CalendarEventSummary) => byDay.set(day, [...(byDay.get(day) ?? []), event]);
+  for (const event of events) {
+    if (event.is_all_day) {
+      const first = new Date(event.start_iso + "T00:00:00"), end = new Date(event.end_iso + "T00:00:00");
+      if (Number.isNaN(first.getTime()) || Number.isNaN(end.getTime())) continue;
+      // The end date is exclusive. The cap keeps a malformed event from filling the calendar.
+      for (let d = new Date(first), n = 0; d < end && n < 42; d.setDate(d.getDate() + 1), n++) add(dayKey(d), event);
+      if (end <= first) add(dayKey(first), event);
+    } else {
+      const start = new Date(event.start_iso);
+      if (!Number.isNaN(start.getTime())) add(dayKey(start), event);
+    }
+  }
+  for (const [day, list] of byDay) {
+    byDay.set(day, [...list].sort((a, b) =>
+      Number(b.is_all_day) - Number(a.is_all_day) || a.start_iso.localeCompare(b.start_iso)));
+  }
+  return byDay;
+}
+
+/** First and last day shown by a month grid. */
+export function gridRange(cells: Array<{ date: string }>): { first: string; last: string } {
+  return { first: cells[0].date, last: cells[cells.length - 1].date };
+}

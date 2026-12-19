@@ -379,3 +379,8 @@ dialog.month-dialog::backdrop { background: rgb(31 30 29 / 0.35); }
   .month-time { display: none; }
   .month-task { padding: 0.1rem 0.2rem; font-size: 0.68rem; }
 }
+.month-event { display: flex; gap: 0.3rem; align-items: baseline; min-width: 0; width: 100%; text-align: left; font-size: 0.75rem; line-height: 1.25; padding: 0.15rem 0.35rem; border-radius: 5px; border: 1px solid transparent; background: #eceae3; color: #55524b; cursor: pointer; }
+.month-event:hover { border-color: #b9b5a8; }
+.month-event .month-time { color: #55524b; }
+.month-key { display: inline-block; width: 1.4rem; height: 0.55rem; margin-right: 0.5rem; border-radius: 3px; background: #eceae3; border: 1px solid #b9b5a8; vertical-align: 0; }
+@media (max-width: 640px) { .month-event { padding: 0.1rem 0.2rem; font-size: 0.68rem; } }

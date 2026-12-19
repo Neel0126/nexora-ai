@@ -1,4 +1,4 @@
-import type { AccountSummary, CalendarStatus, CalendarWriteStatus, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
+import type { AccountSummary, CalendarEventSummary, CalendarStatus, CalendarWriteStatus, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
 
 const API_BASE = "/api/v1";
 
@@ -17,6 +17,8 @@ export class GmailReconnectError extends Error {
     super("Gmail permission has expired. Reconnect Gmail to continue.");
   }
 }
+
+export type RangeStatus = "ok" | "not_connected" | "reconnect_required" | "unavailable";
 
 /** The browser's IANA zone (for example Asia/Kolkata). Undefined lets the server use its default. */
 export function browserTimeZone(): string | undefined {
@@ -185,6 +187,29 @@ export const apiClient = {
   },
   disconnectCalendarWrite() {
     return request<{ connected: boolean; revoked: boolean }>("/auth/calendar-write/disconnect", { method: "POST" });
+  },
+  /** Read-only Google Calendar events for the days a month grid shows. A calendar problem is a status, not an error,
+   *  so the tasks around it still show. */
+  async getCalendarRange(first: string, last: string, signal?: AbortSignal): Promise<{ status: RangeStatus; events: CalendarEventSummary[] }> {
+    const zone = browserTimeZone();
+    let response: Response;
+    try {
+      response = await fetch(API_BASE + "/calendar/range?first=" + first + "&last=" + last + (zone ? "&time_zone=" + encodeURIComponent(zone) : ""),
+        { cache: "no-store", signal });
+    } catch {
+      if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+      return { status: "unavailable", events: [] };
+    }
+    if (response.status === 401) { unauthorizedListeners.forEach(listener => listener()); return { status: "unavailable", events: [] }; }
+    if (response.status === 503) return { status: "not_connected", events: [] };
+    if (response.status === 409) return { status: "reconnect_required", events: [] };
+    if (!response.ok) return { status: "unavailable", events: [] };
+    try {
+      const events = await response.json();
+      return Array.isArray(events) ? { status: "ok", events } : { status: "unavailable", events: [] };
+    } catch {
+      return { status: "unavailable", events: [] };
+    }
   },
   getCalendarStatus(signal?: AbortSignal) {
     return request<CalendarStatus>("/auth/calendar/status", { signal });

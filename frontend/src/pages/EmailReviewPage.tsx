@@ -1,9 +1,8 @@
 import { Button } from "../components/ui";
 import { useEffect, useRef, useState } from "react";
-import { ListChecks, LoaderCircle, LockKeyhole, Mail, Sparkles, Trash2 } from "lucide-react";
+import { ListChecks, LoaderCircle, LockKeyhole, Mail, MousePointerClick, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { SuggestionList } from "../components/SuggestionList";
 import { useEmailReview } from "../hooks/useEmailReview";
-import examples from "../examples.json";
 import { InboxList } from "../components/InboxList";
 import { formatReceived, senderName } from "../services/dates";
 import { GmailReconnectError, apiClient } from "../services/api";
@@ -20,13 +19,15 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
   onMessageOpened?: () => void;
 }) {
   const { user } = useAuth();
-  const [body, setBody] = useState(examples[0].body);
+  const [body, setBody] = useState("");
+  // Nothing is open when the page loads. Pasting is a choice the person makes.
+  const [pasting, setPasting] = useState(false);
   const [saving, setSaving] = useState(false);
   const messageId = useRef<string | undefined>(undefined);
   const receivedAt = useRef<string | undefined>(undefined);
   const editor = useRef<HTMLTextAreaElement>(null);
   const results = useRef<HTMLElement>(null);
-  const { review, loading, error, analyze, reset } = useEmailReview(examples[0].body, () => getExternalAiConsent(user?.id));
+  const { review, loading, error, analyze, reset } = useEmailReview("", () => getExternalAiConsent(user?.id));
   const [inbox, setInbox] = useState<InboxSummary[]>([]);
   const [inboxError, setInboxError] = useState<string | null>(null);
   const [needsReconnect, setNeedsReconnect] = useState(false);
@@ -34,10 +35,14 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const gmailInbox = inbox[0]?.source === "gmail";
   const inboxLabel = gmailInbox ? "Gmail inbox" : "Sample inbox";
-  const sample = examples.some(example => example.body === body);
   const count = Array.from(body).length;
   const tooLong = count > 20000;
 
+  useEffect(() => {
+    if (pasting && !selectedId) editor.current?.focus();
+  }, [pasting, selectedId]);
+
+  const showEditor = selectedId !== null || pasting;
   const wasActive = useRef(active);
   useEffect(() => {
     if (active && !wasActive.current) setInboxVersion(n => n + 1);
@@ -71,6 +76,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
       messageId.current = message.id;
       receivedAt.current = message.received_at;
       setSelectedId(message.id);
+      setPasting(false);
       setBody(message.body);
       void analyze(message.body, message.id, "email", message.received_at);
     } catch (err) {
@@ -86,7 +92,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
     messageId.current = undefined;
     receivedAt.current = undefined;
     setBody("");
-    editor.current?.focus();
+    setPasting(true);
   }
 
   function edit(text: string) {
@@ -94,6 +100,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
     setSelectedId(null);
     if (!text.trim()) messageId.current = undefined;
     receivedAt.current = undefined;  // edited text is no longer the message that arrived
+    setPasting(true);
     setBody(text);
   }
 
@@ -115,14 +122,27 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
       )}
       <div className="mail-layout">
         <InboxList items={inbox} label={inboxLabel} selectedId={selectedId} disabled={saving}
-          onSelect={id => void openInboxMessage(id)} onNew={startNew} />
+          onSelect={id => void openInboxMessage(id)} />
 
         <div className="mail-main">
+          {!showEditor ? (
+            <section className="panel" aria-label="Select an email">
+              <div className="empty select-prompt">
+                <MousePointerClick />
+                <h3>Select an email to review</h3>
+                <p>Choose a message from the list on the left. Nexora will suggest tasks from it, and you decide which to keep.</p>
+                <Button variant="secondary" size="md" icon={<SquarePen />} disabled={saving} onClick={startNew}>Paste an email instead</Button>
+              </div>
+            </section>
+          ) : (<>
           <section className="panel flex flex-col" aria-label="Open email">
             <div className="panel-heading">
               <h2 className="heading min-w-0"><span className="tile"><Mail /></span>
-                <span className="truncate">{current ? current.subject : "Email"}</span>
+                <span className="truncate">{current ? current.subject : "Pasted email"}</span>
               </h2>
+              {!pasting && (
+                <Button variant="quiet" size="sm" icon={<SquarePen />} disabled={saving} onClick={startNew}>Paste email</Button>
+              )}
             </div>
             {current && <p className="mail-meta">From {senderName(current.sender)}, {formatReceived(current.received_at)}</p>}
             {inboxError && <p role="alert" className="text-red-700 text-sm mb-3">{inboxError}</p>}
@@ -134,7 +154,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
                 onChange={event => edit(event.target.value)}
                 onPaste={event => {
                   const target = event.currentTarget;
-                  if (sample || (target.selectionStart === 0 && target.selectionEnd === body.length)) {
+                  if ((target.selectionStart === 0 && target.selectionEnd === body.length)) {
                     messageId.current = crypto.randomUUID();
                     event.preventDefault();
                     edit(event.clipboardData.getData("text/plain"));
@@ -193,6 +213,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
               </>
             )}
           </section>
+          </>)}
         </div>
       </div>
       <p className="flex items-center justify-center gap-2 mt-6 text-[13px] text-muted">

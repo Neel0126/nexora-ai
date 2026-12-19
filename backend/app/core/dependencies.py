@@ -22,6 +22,7 @@ from app.core.sessions import SESSION_COOKIE, Session, SessionStore
 from app.integrations.fake_inbox import FakeInbox
 from app.integrations.gmail import GmailInbox
 from app.integrations.google_calendar import GoogleCalendarClient, SampleCalendar
+from app.integrations.google_calendar_write import GoogleCalendarWriter, SampleCalendarWriter
 from app.repositories.task_repository import TaskRepository
 from app.services.briefing_service import BriefingService
 from app.services.email_service import EmailReviewService
@@ -104,6 +105,21 @@ def get_calendar(
                                     request.app.state.calendar_transport)
     if identity.auth_mode == "dev":
         return SampleCalendar()
+    return None
+
+
+def get_calendar_writer(
+    request: Request, identity: CurrentIdentity = Depends(get_current_identity),
+    settings: Settings = Depends(get_app_settings),
+) -> GoogleCalendarWriter | SampleCalendarWriter | None:
+    """Only a person who chose "Let Nexora add events" has a writer. Test users get a labelled stand-in
+    that sends nothing anywhere."""
+    tokens = request.app.state.tokens
+    if identity.auth_mode == "google" and tokens.available and tokens.has(identity.user_id, "calendar_write"):
+        return GoogleCalendarWriter(settings, request.app.state.google_oauth, tokens, identity.user_id,
+                                    request.app.state.calendar_transport)
+    if identity.auth_mode == "dev":
+        return SampleCalendarWriter()
     return None
 
 

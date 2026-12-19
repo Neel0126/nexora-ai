@@ -31,6 +31,9 @@ READ_ONLY_SCOPES = (
     CALENDAR_SCOPE,
 )
 SIGN_IN_ACCESS_SCOPES = (*SIGN_IN_SCOPES, *READ_ONLY_SCOPES)
+# Asked for separately, only when the person chooses to let Nexora add task events. It reaches only calendars
+# that Nexora itself creates (the "Nexora tasks" calendar). It cannot see or change their other calendars.
+CALENDAR_WRITE_SCOPE = "https://www.googleapis.com/auth/calendar.app.created"
 
 
 class GoogleAuthError(Exception):

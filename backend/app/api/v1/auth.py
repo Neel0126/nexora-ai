@@ -12,6 +12,9 @@ POST /auth/gmail/disconnect  protected: deletes the stored token and asks Google
 GET  /auth/calendar/status   protected: whether Calendar read-only can be and is connected
 GET  /auth/calendar/connect  protected: sends a signed-in Google user to Google to grant Calendar read-only
 POST /auth/calendar/disconnect  protected: deletes the stored token and asks Google to revoke it
+GET  /auth/calendar-write/status      protected: whether adding task events can be and is allowed
+GET  /auth/calendar-write/connect     protected: sends a signed-in Google user to Google to allow adding task events
+POST /auth/calendar-write/disconnect  protected: deletes the stored token and asks Google to revoke it
 """
 
 from urllib.parse import urlencode
@@ -27,7 +30,7 @@ from app.core.dependencies import (
 from app.core.sessions import OAUTH_STATE_COOKIE, PENDING_LOGIN_MINUTES, SESSION_COOKIE, SessionStore
 from app.core.token_store import TokenStore
 from app.integrations.google_auth import (
-    CALENDAR_SCOPE, GMAIL_SCOPE, SIGN_IN_ACCESS_SCOPES, SIGN_IN_SCOPES, GoogleAuthError, build_authorization_url, get_oauth_configuration_status,
+    CALENDAR_SCOPE, CALENDAR_WRITE_SCOPE, GMAIL_SCOPE, SIGN_IN_ACCESS_SCOPES, SIGN_IN_SCOPES, GoogleAuthError, build_authorization_url, get_oauth_configuration_status,
     identity_from_id_token,
 )
 from app.schemas.email import StrictInput
@@ -56,7 +59,7 @@ def _set_session_cookie(response: Response, session_id: str, settings: Settings)
 
 
 def _frontend(settings: Settings, error: str | None = None, gmail: str | None = None,
-              calendar: str | None = None) -> RedirectResponse:
+              calendar: str | None = None, calendar_write: str | None = None) -> RedirectResponse:
     url = settings.frontend_url.rstrip("/") + "/"
     if error:
         url += "?" + urlencode({"auth_error": error})
@@ -64,6 +67,8 @@ def _frontend(settings: Settings, error: str | None = None, gmail: str | None = 
         url += "?" + urlencode({"gmail": gmail})
     elif calendar:
         url += "?" + urlencode({"calendar": calendar})
+    elif calendar_write:
+        url += "?" + urlencode({"calendar_write": calendar_write})
     response = RedirectResponse(url, status_code=303)
     response.delete_cookie(OAUTH_STATE_COOKIE, path=AUTH_PATH)
     return response
@@ -135,7 +140,7 @@ def google_callback(
         identity = identity_from_id_token(str(tokens.get("id_token", "")), settings, pending.nonce)
     except GoogleAuthError as exc:
         return _frontend(settings, str(exc))
-    if pending.purpose in ("gmail", "calendar"):
+    if pending.purpose in ("gmail", "calendar", "calendar_write"):
         return _finish_connect(pending.purpose, request, settings, sessions, pending.user_id, identity, tokens)
     if identity.email not in settings.allowed_test_users:
         return _frontend(settings, "not_allowed")
@@ -146,7 +151,7 @@ def google_callback(
     return response
 
 
-SERVICES = {"gmail": GMAIL_SCOPE, "calendar": CALENDAR_SCOPE}
+SERVICES = {"gmail": GMAIL_SCOPE, "calendar": CALENDAR_SCOPE, "calendar_write": CALENDAR_WRITE_SCOPE}
 
 
 def _keep_granted_access(store: TokenStore, user_id: str, tokens: dict) -> None:
@@ -160,6 +165,8 @@ def _keep_granted_access(store: TokenStore, user_id: str, tokens: dict) -> None:
     if not refresh or not store.available:
         return
     for service, scope in SERVICES.items():
+        if service == "calendar_write":
+            continue  # asked for separately, never at sign-in
         if scope in granted.split():
             store.save(user_id, str(refresh), granted, service)
 
@@ -175,7 +182,7 @@ def shares_permission(tokens: TokenStore, user_id: str, service: str, stored) ->
 def _finish_connect(service, request, settings, sessions, expected_user, identity, tokens):
     """The grant must belong to the account that is signed in right now, and carry the scope asked for."""
     def done(error=None, ok=False):
-        return _frontend(settings, error, **({service: "connected"} if ok else {}))
+        return _frontend(settings, error, **({service: "connected"} if ok else {}))  # gmail, calendar or calendar_write
 
     session = sessions.get(request.cookies.get(SESSION_COOKIE))
     if session is None or session.user_id != expected_user:
@@ -299,6 +306,65 @@ def calendar_disconnect(
     tokens.delete(identity.user_id, "calendar")
     revoked = bool(stored) and not shared and request.app.state.google_oauth.revoke(stored.refresh_token)
     return {"connected": False, "revoked": revoked, "shared": shared}
+
+
+def _calendar_write_available(identity: CurrentIdentity, tokens: TokenStore) -> bool:
+    return identity.auth_mode == "dev" or (identity.auth_mode == "google" and tokens.available)
+
+
+@router.get("/calendar-write/status")
+def calendar_write_status(
+    identity: CurrentIdentity = Depends(get_current_identity), tokens: TokenStore = Depends(get_tokens),
+) -> dict[str, object]:
+    sample = identity.auth_mode == "dev"
+    return {
+        "available": _calendar_write_available(identity, tokens),
+        "connected": sample or (identity.auth_mode == "google" and tokens.available
+                                and tokens.has(identity.user_id, "calendar_write")),
+        "scope": "calendar.app.created",
+        "sample": sample,
+    }
+
+
+@router.get("/calendar-write/connect")
+def calendar_write_connect(
+    identity: CurrentIdentity = Depends(get_current_identity),
+    settings: Settings = Depends(get_app_settings),
+    sessions: SessionStore = Depends(get_session_store),
+    tokens: TokenStore = Depends(get_tokens),
+):
+    if identity.auth_mode != "google":
+        raise HTTPException(404, "Not found")
+    if not (settings.google_client_id and settings.google_client_secret) or not tokens.available:
+        return _frontend(settings, "calendar_write_not_configured")
+    pending = sessions.start_login(purpose="calendar_write", user_id=identity.user_id)
+    response = RedirectResponse(
+        build_authorization_url(
+            settings, pending.state, pending.code_verifier, pending.nonce,
+            scopes=(*SIGN_IN_SCOPES, CALENDAR_WRITE_SCOPE),
+            # Its own token, so it can be switched off without touching Gmail or the read-only Calendar.
+            extra={"access_type": "offline", "prompt": "consent", "login_hint": identity.email},
+        ),
+        status_code=303,
+    )
+    response.set_cookie(
+        OAUTH_STATE_COOKIE, pending.state, max_age=PENDING_LOGIN_MINUTES * 60,
+        httponly=True, secure=settings.secure_cookies, samesite="lax", path=AUTH_PATH,
+    )
+    return response
+
+
+@router.post("/calendar-write/disconnect")
+def calendar_write_disconnect(
+    request: Request,
+    identity: CurrentIdentity = Depends(get_current_identity),
+    tokens: TokenStore = Depends(get_tokens),
+) -> dict[str, object]:
+    """Removes the local token first. Events already added stay in Google Calendar until the person removes them."""
+    stored = tokens.get(identity.user_id, "calendar_write")
+    tokens.delete(identity.user_id, "calendar_write")
+    revoked = bool(stored) and request.app.state.google_oauth.revoke(stored.refresh_token)
+    return {"connected": False, "revoked": revoked}
 
 
 @router.post("/dev/login")

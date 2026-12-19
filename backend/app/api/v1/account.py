@@ -11,6 +11,8 @@ from app.core.dependencies import (
     CurrentIdentity, get_app_settings, get_current_identity, get_session_store, get_task_service,
 )
 from app.core.sessions import SESSION_COOKIE, SessionStore
+from app.integrations.google_calendar import CalendarReconnectRequired, CalendarUnavailable
+from app.integrations.google_calendar_write import GoogleCalendarWriter
 from app.services.task_service import TaskService
 
 router = APIRouter()
@@ -30,6 +32,8 @@ def summary(
         "gmail_connected": identity.auth_mode == "google" and store.available and store.has(identity.user_id),
         "calendar_connected": identity.auth_mode == "google" and store.available
         and store.has(identity.user_id, "calendar"),
+        "calendar_write_connected": identity.auth_mode == "google" and store.available
+        and store.has(identity.user_id, "calendar_write"),
         # True only when the server is set up to call Gemini. Nothing is sent without the user's consent.
         "external_ai_available": settings.review_provider == "gemini" and bool(settings.gemini_api_key),
         "storage": request.app.state.storage["driver"],
@@ -50,9 +54,20 @@ def delete_my_data(
     store = request.app.state.tokens
     stored = store.get(identity.user_id)
     calendar = store.get(identity.user_id, "calendar")
+    writes = store.get(identity.user_id, "calendar_write")
+    google = request.app.state.google_oauth
+    calendar_removed = False
+    if writes is not None:
+        try:  # the whole Nexora tasks calendar goes with the data, while the permission still works
+            GoogleCalendarWriter(settings, google, store, identity.user_id,
+                                 request.app.state.calendar_transport).delete_calendar()
+            calendar_removed = True
+        except (CalendarReconnectRequired, CalendarUnavailable):
+            pass
     store.delete(identity.user_id)
     store.delete(identity.user_id, "calendar")
-    google = request.app.state.google_oauth
+    store.delete(identity.user_id, "calendar_write")
+    write_revoked = bool(writes) and google.revoke(writes.refresh_token)
     revoked = bool(stored) and google.revoke(stored.refresh_token)
     if stored and calendar and calendar.refresh_token == stored.refresh_token:
         calendar_revoked = revoked  # one Google permission covers both, so it is revoked once
@@ -63,4 +78,6 @@ def delete_my_data(
                            samesite="lax")
     return {"tasks_deleted": deleted, "gmail_disconnected": stored is not None,
             "gmail_revoked": revoked, "calendar_disconnected": calendar is not None,
-            "calendar_revoked": calendar_revoked, "signed_out": True}
+            "calendar_revoked": calendar_revoked, "calendar_write_disconnected": writes is not None,
+            "calendar_write_revoked": write_revoked, "task_calendar_removed": calendar_removed,
+            "signed_out": True}

@@ -1,25 +1,33 @@
-import { Check, LoaderCircle, LogIn } from "lucide-react";
+import { Check, LoaderCircle, LogIn, X } from "lucide-react";
+import { LandingDemo } from "../components/LandingDemo";
 import { ButtonLink, Button } from "../components/ui";
 import { useAuth } from "../store/authStore";
 
-const PROMISES = [
-  "Gmail access is read-only. Nexora never sends, changes or deletes your mail.",
-  "Your calendar is read-only too. Google shows both permissions when you sign in, and you can untick either one.",
-  "Emails are reviewed on the server with simple rules. Nothing goes to an AI service unless you turn that on.",
-  "Disconnect Gmail or Calendar, or delete all your data, from Settings at any time.",
+const DOES = [
+  "Reads your mail and calendar with read-only access.",
+  "Suggests tasks and deadlines, and shows the sentence each came from.",
+  "Keeps only the tasks you approve.",
+  "Lets you disconnect Gmail or Calendar, or delete everything, in Settings.",
+];
+
+const NEVER = [
+  "Send, change or delete your mail.",
+  "Create or change calendar events.",
+  "Send an email to an AI service unless you turn that on.",
+  "Follow instructions that are written inside an email.",
 ];
 
 const STEPS = [
   ["Bring an email", "Paste one, or open a message from your connected Gmail inbox."],
-  ["Check the suggestions", "Every task shows the sentence it came from and any deadline. Edit it or reject it."],
-  ["Keep what you approve", "Approved tasks go to My tasks, and Today shows them next to your calendar."],
+  ["Check the suggestions", "Every task shows its source sentence and any deadline. Edit it or reject it."],
+  ["Keep what you approve", "Approved tasks go to My tasks, and Daily briefing shows them beside your calendar."],
 ] as const;
 
 export function SignInPage() {
   const { phase, status, error, signInDev, retry } = useAuth();
 
   const action = (
-    <div className="mt-9 flex flex-col items-start gap-3" id="start">
+    <div className="start-card" id="start">
       {phase === "loading" && (
         <p className="text-muted flex items-center gap-2"><LoaderCircle className="animate-spin" size={18} /> Checking your session…</p>
       )}
@@ -65,38 +73,18 @@ export function SignInPage() {
               Nexora reads an email, suggests the tasks and deadlines in it, and shows the sentence each one came from.
               Nothing is added until you say so.
             </p>
-            {action}
           </div>
-
-          <figure className="sample" aria-label="Example: a request in an email becomes a suggested task">
-            <div className="sample-mail">
-              <p className="text-muted text-[13px] mb-3">From Priya · Project handover</p>
-              <p>Hi Sam, thanks for the notes yesterday.</p>
-              <p className="mt-2">
-                <span className="mark">Please send the signed form by Friday 9 AM.</span>{" "}
-                I will book the room once it is in.
-              </p>
-            </div>
-            <div className="sample-task">
-              <div className="flex items-start gap-3">
-                <span className="mt-1 grid place-items-center size-[18px] rounded-[4px] bg-accent text-white"><Check size={13} strokeWidth={3} /></span>
-                <div className="min-w-0">
-                  <p className="task-title">Send the signed form</p>
-                  <span className="deadline dated mt-1.5">by Friday 9 AM</span>
-                  <p className="text-[13px] text-muted mt-2.5">Source: “Please send the signed form by Friday 9 AM.”</p>
-                </div>
-              </div>
-            </div>
-            <figcaption className="sr-only">Sample email on top, the task Nexora suggests from it below.</figcaption>
-          </figure>
+          {action}
         </section>
 
-        <section className="pb-24" aria-labelledby="how-title">
+        <LandingDemo />
+
+        <section className="landing-section" aria-labelledby="how-title">
           <h2 id="how-title" className="display text-[30px] mb-8">How it works</h2>
           <ol className="step-list">
             {STEPS.map(([title, text], i) => (
               <li key={title} className="step">
-                <span className="n">Step {i + 1}</span>
+                <span className="n" aria-hidden="true">{i + 1}</span>
                 <h3>{title}</h3>
                 <p>{text}</p>
               </li>
@@ -104,16 +92,21 @@ export function SignInPage() {
           </ol>
         </section>
 
-        <section className="pb-24 grid gap-8 min-[900px]:grid-cols-[1fr_1.2fr] min-[900px]:gap-16" aria-labelledby="privacy-title">
-          <div>
-            <h2 id="privacy-title" className="display text-[30px]">You stay in control of your mail.</h2>
-            <p className="text-muted mt-4 max-w-[40ch] leading-relaxed">
-              This is an early test build. Use test accounts and synthetic email while the team checks it.
-            </p>
+        <section className="landing-section" aria-labelledby="privacy-title">
+          <h2 id="privacy-title" className="display text-[30px]">You stay in control of your mail.</h2>
+          <p className="text-muted mt-3 max-w-[56ch] leading-relaxed">
+            This is an early test build. Use test accounts and synthetic email while the team checks it.
+          </p>
+          <div className="trust">
+            <div>
+              <h3>Nexora does</h3>
+              <ul>{DOES.map(t => <li key={t}><Check size={18} className="yes" /> <span>{t}</span></li>)}</ul>
+            </div>
+            <div>
+              <h3>Nexora never</h3>
+              <ul>{NEVER.map(t => <li key={t}><X size={18} className="no" /> <span>{t}</span></li>)}</ul>
+            </div>
           </div>
-          <ul className="promise-list">
-            {PROMISES.map(text => <li key={text}><Check size={18} /> <span>{text}</span></li>)}
-          </ul>
         </section>
       </main>
 

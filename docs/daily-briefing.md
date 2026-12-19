@@ -19,8 +19,10 @@ A task with a planned time never counts as "needs a date".
 
 The "Write with Gemini" button asks Gemini to write a short paragraph about the day.
 
-- It runs only when the person presses the button, never in the background.
-- The first press asks for agreement and lists what is sent. The choice is saved in this browser for that account, separately from the email-review choice because different data is sent. "Stop allowing Gemini" and "Delete my data" both clear it.
+- Nothing is sent until the person agrees. The first time the page opens it shows the agreement and what is sent, and waits.
+- After that agreement the summary is written automatically each time the page opens, once per open. Ticking or editing a task later clears it, and the button writes it again. Nothing runs in the background.
+- If the server has no Gemini set up, the whole block is hidden.
+- The agreement lists what is sent. The choice is saved in this browser for that account, separately from the email-review choice because different data is sent. "Stop allowing Gemini" and "Delete my data" both clear it.
 - Sent: titles and times of today's events, titles and dates of open tasks, and the longest free gap. Not sent: email text, task source sentences, ids, the person's name or email address. Nothing is stored.
 - Titles are untrusted text. The prompt says to ignore instructions inside them, and Gemini has no tools.
 - The answer is checked before it is shown: it must be one plain paragraph of at most 900 characters with no links or markup. Anything else, or any error, keeps the local summary and says so.

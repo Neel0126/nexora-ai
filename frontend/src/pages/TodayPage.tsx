@@ -1,5 +1,5 @@
 import { Button } from "../components/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock, Clock, Newspaper, Sparkles, Sun } from "lucide-react";
 import { TaskRow } from "../components/TaskRow";
 import { apiClient } from "../services/api";
@@ -23,6 +23,8 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
   const [aiStep, setAiStep] = useState<"idle" | "asking" | "working">("idle");
   const [aiNote, setAiNote] = useState<string | null>(null);
   const [aiAllowed, setAiAllowed] = useState(() => getBriefingAiConsent(user?.id));
+  const [aiAvailable, setAiAvailable] = useState(false); // whether this server can use Gemini at all
+  const autoTried = useRef(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setError(false);
@@ -46,19 +48,35 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    apiClient.getAccountSummary(controller.signal).then(account => setAiAvailable(account.external_ai_available)).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   // The summary describes the data it was written from, so a changed briefing makes it stale.
   useEffect(() => { setAi(null); }, [briefing]);
 
-  async function writeWithGemini() {
+  // On opening the page: write the summary straight away if the person has already agreed, otherwise ask once.
+  // Only the first load does this. Later changes (ticking a task) wait for the button, so nothing is sent repeatedly.
+  useEffect(() => {
+    if (!briefing || !aiAvailable || autoTried.current || !user) return;
+    autoTried.current = true;
+    if (aiAllowed) void writeWithGemini(true);
+    else setAiStep("asking");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [briefing, aiAvailable]);
+
+  async function writeWithGemini(automatic = false) {
     if (!user) return;
     setAiStep("working");
     setAiNote(null);
     try {
       const result = await apiClient.getBriefingAiSummary(date, true);
       if (result.summary) setAi({ text: result.summary });
-      else setAiNote(result.fallback_reason === "not_available"
-        ? "Gemini is not set up on this server, so the summary above stays as it is."
-        : "Gemini could not write the summary right now. The summary above is still correct.");
+      else if (result.fallback_reason === "not_available") {
+        if (!automatic) setAiNote("Gemini is not set up on this server, so the summary above stays as it is.");
+      } else setAiNote("Gemini could not write the summary right now. The summary above is still correct.");
     } catch {
       setAiNote("Gemini could not be reached. The summary above is still correct.");
     } finally {
@@ -142,7 +160,7 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
             <ul className="grid gap-1.5 mt-3 text-sm">
               {summaryLines(briefing).map((line, index) => <li key={index}>{line}</li>)}
             </ul>
-            {ai ? (
+            {!aiAvailable ? null : ai ? (
               <div className="mt-4 rounded-xl border border-line bg-accent-soft/40 p-4" role="region" aria-label="Gemini summary">
                 <p className="heading text-base"><span className="tile"><Sparkles /></span>Written by Gemini</p>
                 <p className="mt-2 text-sm">{ai.text}</p>
@@ -167,12 +185,15 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
             ) : (
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <Button variant="secondary" size="sm" disabled={aiStep === "working"} onClick={chooseGemini}>
-                  <Sparkles size={16} />{aiStep === "working" ? "Writing…" : "Write with Gemini"}
+                  <Sparkles size={16} />{aiStep === "working" ? "Writing…" : aiAllowed ? "Write again with Gemini" : "Write with Gemini"}
                 </Button>
-                <span className="text-xs text-muted">Optional. The summary above is written by simple rules and never leaves this app.</span>
+                <span className="text-xs text-muted">
+                  {aiAllowed ? "Gemini writes this summary when you open the page. The lines above come from simple rules."
+                    : "Optional. The lines above come from simple rules and never leave this app."}
+                </span>
               </div>
             )}
-            {aiNote && <p role="status" className="text-sm text-muted mt-3">{aiNote}</p>}
+            {aiAvailable && aiNote && <p role="status" className="text-sm text-muted mt-3">{aiNote}</p>}
           </section>
           {(hasCalendar || timeline.length > 0) && (
             <div className={"grid gap-6" + (hasCalendar ? " md:grid-cols-2" : "")}>

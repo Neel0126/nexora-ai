@@ -4,7 +4,6 @@ import { ChevronDown, FileText, ListChecks, LoaderCircle, LockKeyhole, Mail, Spa
 import { SuggestionList } from "../components/SuggestionList";
 import { useEmailReview } from "../hooks/useEmailReview";
 import examples from "../examples.json";
-import { GmailPanel } from "../components/GmailPanel";
 import { InboxList } from "../components/InboxList";
 import { formatReceived, senderName } from "../services/dates";
 import { GmailReconnectError, apiClient } from "../services/api";
@@ -12,8 +11,10 @@ import { getExternalAiConsent } from "../services/preferences";
 import { useAuth } from "../store/authStore";
 import type { InboxSummary } from "../types";
 
-export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }: {
+export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, active = true }: {
   onViewTasks: () => void;
+  /** True while this page is showing. Coming back to it reloads the inbox, since Gmail may have changed in Settings. */
+  active?: boolean;
   /** A task's "Open message" link asks for this message to be loaded. */
   openMessageId?: string | null;
   onMessageOpened?: () => void;
@@ -36,6 +37,12 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }:
   const sample = examples.some(example => example.body === body);
   const count = Array.from(body).length;
   const tooLong = count > 20000;
+
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) setInboxVersion(n => n + 1);
+    wasActive.current = active;
+  }, [active]);
 
   useEffect(() => {
     if (!openMessageId) return;
@@ -106,7 +113,11 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }:
           <p>Open a message or paste one. Nexora suggests tasks and you decide which to keep.</p>
         </div>
       </div>
-      <GmailPanel needsReconnect={needsReconnect} onChange={() => { setInboxError(null); setInboxVersion(n => n + 1); }} />
+      {needsReconnect && (
+        <p role="alert" className="mb-4 text-sm text-red-700">
+          Gmail access has expired, so sample messages are shown. Reconnect Gmail in Settings.
+        </p>
+      )}
       <div className="mail-layout">
         <InboxList items={inbox} label={inboxLabel} selectedId={selectedId} disabled={saving}
           onSelect={id => void openInboxMessage(id)} onNew={startNew} />

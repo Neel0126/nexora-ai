@@ -21,7 +21,7 @@ function AppShell() {
         localMode={status?.mode === "local"} onSignOut={() => void signOut()} />
       <main className="container-width">
         <div hidden={route !== "review"}>
-          <EmailReviewPage onViewTasks={() => setRoute("today")} openMessageId={openMessage}
+          <EmailReviewPage active={route === "review"} onViewTasks={() => setRoute("today")} openMessageId={openMessage}
             onMessageOpened={() => setOpenMessage(null)} />
         </div>
         {route === "today" && <TodayBriefingPage onReview={() => setRoute("review")}

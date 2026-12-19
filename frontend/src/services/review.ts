@@ -23,3 +23,26 @@ export async function saveSelected(items: Suggestion[], save: (item: Suggestion)
     onSaved(task);
   }
 }
+
+export interface Edit {
+  title: string;
+  deadline: string;
+}
+
+export const TITLE_MAX = 300;
+export const DEADLINE_MAX = 120;
+
+/** Returns a message when the edit cannot be saved, otherwise null. */
+export function editProblem(edit: Edit): string | null {
+  const title = edit.title.trim();
+  if (!title) return "A task needs a title.";
+  if (Array.from(title).length > TITLE_MAX) return "The title is too long.";
+  if (Array.from(edit.deadline.trim()).length > DEADLINE_MAX) return "The deadline is too long.";
+  return null;
+}
+
+/** The suggestion as the user wants it saved. The confirmation key never changes, so retries stay safe. */
+export function applyEdit(item: Suggestion, edit: Edit | undefined): Suggestion {
+  if (!edit) return item;
+  return { ...item, title: edit.title.trim(), deadline_text: edit.deadline.trim() || null };
+}

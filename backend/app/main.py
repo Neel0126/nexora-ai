@@ -14,10 +14,9 @@ from app.core.config import Settings
 from app.core.dependencies import get_current_user
 from app.core.sessions import SessionStore
 from app.core.token_store import TokenStore
-from app.database.mongodb import get_database_status
+from app.database.mongodb import build_task_repository
 from app.integrations.fake_inbox import FakeInbox
 from app.integrations.google_auth import GoogleOAuthClient
-from app.repositories.task_repository import InMemoryTaskRepository
 from app.schemas.email import Review
 
 
@@ -33,7 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         responses={422: {"model": ErrorResponse, "description": "Invalid request"}},
     )
     application.state.settings = settings
-    application.state.tasks = InMemoryTaskRepository()
+    application.state.tasks, application.state.storage = build_task_repository(settings)
     application.state.sessions = SessionStore(settings.session_ttl_hours)
     application.state.google_oauth = GoogleOAuthClient()
     application.state.inbox = FakeInbox()
@@ -82,7 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.get("/health", tags=["health"])
     def health() -> dict[str, object]:
-        return {"status": "ok", "version": settings.app_version, "database": get_database_status(settings)}
+        return {"status": "ok", "version": settings.app_version, "database": application.state.storage}
 
     return application
 

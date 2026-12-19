@@ -37,6 +37,8 @@ class Settings:
     cors_origins: list[str] = field(default_factory=_origins)
     frontend_url: str = _env("FRONTEND_URL", "http://127.0.0.1:5173")
     mongodb_db: str = _env("MONGODB_DB", "productivity_copilot")
+    # Empty means tasks stay in memory and are lost on restart. Set it to save tasks in MongoDB.
+    mongodb_uri: str = _env("MONGODB_URI")
 
     # Authentication. Empty AUTH_MODE resolves to "local" in development and "google" elsewhere.
     auth_mode_setting: str = _env("AUTH_MODE")

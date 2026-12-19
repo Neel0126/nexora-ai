@@ -40,7 +40,7 @@ export function TodayBriefingPage({ onReview }: { onReview: () => void }) {
   return (
     <>
       <div className="intro">
-        <div><h1>My tasks</h1><p>Tasks last until the local server restarts. Calendar is not connected.</p></div>
+        <div><h1>My tasks</h1><p>Saved to your account when MongoDB is on, otherwise until the local server restarts. Calendar is not connected.</p></div>
       </div>
       <section className="panel">
         <div className="panel-heading">

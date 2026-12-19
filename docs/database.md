@@ -1,6 +1,22 @@
 # Task storage
 
-Week 1 uses one in-memory repository per FastAPI process. A review does not write a document. Confirmation stores the chosen task with its source sentence. No separate email collection is needed.
+Tasks are saved in MongoDB when `MONGODB_URI` is set, and in memory otherwise. A review does not write a document. Confirmation stores the chosen task with its source sentence only, never the full email. No separate email collection is needed.
+
+## Turning MongoDB on
+
+1. Start MongoDB (on macOS with Homebrew: `brew services start mongodb-community`).
+2. Add `MONGODB_URI=mongodb://127.0.0.1:27017` to `backend/.env.local` and start the app with `bash run.sh`.
+3. `GET /health` shows `"driver": "mongodb"`. At start the app creates the `tasks` collection with the validator below and both indexes. This is safe to repeat.
+
+If the URI is set but MongoDB cannot be reached, a development run falls back to memory, logs a warning and shows `"driver": "in-memory-fallback"` with a warning in `/health`, so tasks are lost on restart. Outside development the app refuses to start instead. The URI is never reported.
+
+## What the code guarantees
+
+- Every query includes the owner's ID. A task ID alone cannot read, change or delete another user's task (the API answers 404).
+- The unique index on owner, source, message and suggestion means confirming the same suggestion twice, even at the same moment, saves one task. Two different suggestions from the same message both persist.
+- The collection validator refuses extra fields such as a full email body.
+- Only title, deadline, review flag and completed can change after saving.
+- Tests run against the real MongoDB in a throwaway database that is dropped afterwards, and skip when MongoDB is not running.
 
 ## MongoDB design
 

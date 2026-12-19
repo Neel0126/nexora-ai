@@ -47,7 +47,7 @@ function AppShell() {
               </div>
               Paste an English email and choose Analyze email. Expand a suggestion to see its source.
               Check the tasks you want and add them to My tasks.
-              <p className="mt-3">Local rules can miss requests and dates. Added tasks include their source sentences and last until the API restarts.</p>
+              <p className="mt-3">Local rules can miss requests and dates. Added tasks include their source sentences and are saved to your account when MongoDB is on. Without it they last until the API restarts.</p>
             </div>
           </div>
         </div>

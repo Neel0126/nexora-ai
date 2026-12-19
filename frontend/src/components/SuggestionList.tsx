@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { CalendarDays, Check, ChevronDown, ListChecks, LoaderCircle, Plus } from "lucide-react";
-import { confirmationKey, saveSelected, selection } from "../services/review";
+import { CalendarDays, Check, ChevronDown, ListChecks, LoaderCircle, Pencil, Plus, Undo2, X } from "lucide-react";
+import { applyEdit, confirmationKey, editProblem, saveSelected, selection, type Edit } from "../services/review";
 import { apiClient } from "../services/api";
 import { useAppStore } from "../store/appStore";
 import type { Suggestion } from "../types";
@@ -21,14 +21,35 @@ export function Deadline({ text }: { text: string | null }) {
   </span>;
 }
 
-function SuggestionRow({ item, checked, saved, disabled, onChange }: {
+function SuggestionRow({ item, checked, saved, rejected, edit, disabled, onChange, onEdit, onReject, onUndo }: {
   item: Suggestion;
   checked: boolean;
   saved: boolean;
+  rejected: boolean;
+  edit: Edit | undefined;
   disabled: boolean;
   onChange: () => void;
+  onEdit: (edit: Edit) => void;
+  onReject: () => void;
+  onUndo: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const shown = applyEdit(item, edit);
+  const draft = edit ?? { title: item.title, deadline: item.deadline_text ?? "" };
+  const problem = editing ? editProblem(draft) : null;
+  if (rejected) {
+    return (
+      <li className="suggestion">
+        <div className="flex items-center gap-3">
+          <X size={19} className="text-muted shrink-0" />
+          <span className="task-title line-through text-muted grow">{item.title}</span>
+          <span className="text-xs text-muted shrink-0">Rejected</span>
+          <button className="link flex items-center gap-1 shrink-0 whitespace-nowrap" onClick={onUndo} disabled={disabled}><Undo2 size={14} /> Undo</button>
+        </div>
+      </li>
+    );
+  }
   return (
     <li className="suggestion">
       <div className="flex items-start gap-3">
@@ -36,18 +57,42 @@ function SuggestionRow({ item, checked, saved, disabled, onChange }: {
           {saved ? <Check size={19} className="text-emerald-600 shrink-0" /> :
             <input type="checkbox" checked={checked} onChange={onChange} disabled={disabled} />}
           <span className="flex flex-col items-start gap-2">
-            <span className="task-title">{item.title}</span>
+            <span className="task-title">{shown.title}</span>
             <span className="flex items-center gap-2">
-              <Deadline text={item.deadline_text} />
+              <Deadline text={shown.deadline_text} />
+              {!shown.deadline_text && !saved && <span className="text-xs text-amber-700">No deadline found. Add one or save without.</span>}
+              {edit && !saved && <span className="text-xs text-muted">Edited</span>}
               {saved && <span className="text-xs text-emerald-700">Added</span>}
             </span>
           </span>
         </label>
-        <button className="icon-button" aria-expanded={expanded} aria-label={"Source for " + item.title}
+        {!saved && (
+          <>
+            <button className="icon-button" aria-label={"Edit " + shown.title} aria-pressed={editing}
+              disabled={disabled} onClick={() => setEditing(!editing)}><Pencil size={16} /></button>
+            <button className="icon-button" aria-label={"Reject " + shown.title}
+              disabled={disabled} onClick={onReject}><X size={18} /></button>
+          </>
+        )}
+        <button className="icon-button" aria-expanded={expanded} aria-label={"Source for " + shown.title}
           onClick={() => setExpanded(!expanded)}>
           <ChevronDown size={18} className={expanded ? "rotate-180" : ""} />
         </button>
       </div>
+      {editing && !saved && (
+        <div className="ml-8 mt-3 flex flex-col gap-2">
+          <label className="text-xs text-muted flex flex-col gap-1">Task title
+            <input className="border border-line rounded px-2 py-1 text-sm text-ink" value={draft.title}
+              disabled={disabled} onChange={event => onEdit({ ...draft, title: event.target.value })} />
+          </label>
+          <label className="text-xs text-muted flex flex-col gap-1">Deadline (leave empty for none)
+            <input className="border border-line rounded px-2 py-1 text-sm text-ink" value={draft.deadline}
+              disabled={disabled} onChange={event => onEdit({ ...draft, deadline: event.target.value })} />
+          </label>
+          {problem && <p role="alert" className="text-xs text-red-700">{problem}</p>}
+          <button className="link self-start" onClick={() => setEditing(false)} disabled={!!problem}>Done</button>
+        </div>
+      )}
       {expanded && <blockquote className="ml-8 mt-3 text-sm text-muted">“{item.source_sentence}”</blockquote>}
     </li>
   );
@@ -57,20 +102,31 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
   const { tasks, putTask } = useAppStore();
   const submitting = useRef(false);
   const [excluded, setExcluded] = useState<string[]>([]);
-  const [error, setError] = useState(false);
-  const { saved, available, selected } = selection(suggestions, tasks, excluded);
-  const all = selected.length === available.length;
+  const [rejected, setRejected] = useState<string[]>([]);
+  const [edits, setEdits] = useState<Record<string, Edit>>({});
+  const [error, setError] = useState<string | null>(null);
+  const { saved, available, selected } = selection(suggestions, tasks, [...excluded, ...rejected]);
+  const open = available.filter(item => !rejected.includes(confirmationKey(item)));
+  const all = selected.length === open.length;
   const added = suggestions.length - available.length;
+  const invalid = selected.some(item => {
+    const edit = edits[confirmationKey(item)];
+    return !!edit && editProblem(edit) !== null;
+  });
 
   async function confirm() {
     if (submitting.current || reviewing || !selected.length) return;
     submitting.current = true;
-    setError(false);
+    setError(null);
     setSaving(true);
+    let current: Suggestion | undefined;
     try {
-      await saveSelected(selected, apiClient.createTask, putTask);
+      // Edits are kept in state, so a failed save leaves them in place and a retry sends the same data.
+      await saveSelected(selected.map(item => applyEdit(item, edits[confirmationKey(item)])),
+        item => { current = item; return apiClient.createTask(item); }, putTask);
     } catch {
-      setError(true);
+      setError(current ? "Couldn’t save “" + current.title + "”. Your edits are kept. Try again." :
+        "Couldn’t save the tasks. Try again.");
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -83,8 +139,8 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
         <h2 className="heading"><span className="tile"><ListChecks /></span>Suggested tasks
           <span className="count">{suggestions.length}</span>
         </h2>
-        {available.length > 0 && <button className="link" disabled={saving}
-          onClick={() => setExcluded(all ? available.map(confirmationKey) : [])}>
+        {open.length > 0 && <button className="link" disabled={saving}
+          onClick={() => setExcluded(all ? open.map(confirmationKey) : [])}>
           {all ? "Deselect all" : "Select all"}
         </button>}
       </div>
@@ -93,15 +149,20 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
           const key = confirmationKey(item);
           const checked = !excluded.includes(key);
           return <SuggestionRow key={key} item={item} saved={saved.has(key)} checked={checked}
-            disabled={saving} onChange={() => setExcluded(checked ? [...excluded, key] : excluded.filter(s => s !== key))} />;
+            rejected={rejected.includes(key)} edit={edits[key]} disabled={saving}
+            onChange={() => setExcluded(checked ? [...excluded, key] : excluded.filter(s => s !== key))}
+            onEdit={edit => setEdits(current => ({ ...current, [key]: edit }))}
+            onReject={() => setRejected(current => [...current, key])}
+            onUndo={() => setRejected(current => current.filter(s => s !== key))} />;
         })}
       </ul>
-      {error && <p role="alert" className="text-sm text-red-700 mb-3">Couldn’t save all tasks. Check the API and try again.</p>}
+      {error && <p role="alert" className="text-sm text-red-700 mb-3">{error}</p>}
+      {invalid && <p role="alert" className="text-sm text-red-700 mb-3">Fix the edited task before adding.</p>}
       {added > 0 && available.length > 0 && <button className="link mb-3 self-start" onClick={onViewTasks} disabled={saving}>
         {added} added · View my tasks →
       </button>}
       {available.length > 0 ?
-        <button className="primary secondary" disabled={saving || reviewing || !selected.length} onClick={confirm}>
+        <button className="primary secondary" disabled={saving || reviewing || !selected.length || invalid} onClick={confirm}>
           {saving ? <LoaderCircle className="animate-spin" /> : <Plus />}
           {saving ? "Adding…" : "Add to my tasks (" + selected.length + ")"}
         </button> :

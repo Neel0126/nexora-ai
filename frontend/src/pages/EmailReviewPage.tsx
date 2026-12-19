@@ -212,6 +212,8 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
           ? "This email was sent to Gemini with your permission. You can turn that off in Settings."
           : review?.fallback_reason === "provider_failed"
             ? "Gemini could not be used, so this email was reviewed locally."
+            : review?.fallback_reason === "consent_required"
+              ? "Gemini is off, so this email was reviewed locally. Turn on external AI in Settings to use it."
             : "Your email is processed locally. Added tasks include their source sentences."}
       </p>
     </>

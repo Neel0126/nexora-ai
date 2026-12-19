@@ -413,3 +413,8 @@ dialog.month-dialog::backdrop { background: rgb(31 30 29 / 0.35); }
 @keyframes arrive { from { opacity: 0; transform: translateY(-4px); } }
 @media (max-width: 560px) { .day-list li { grid-template-columns: 5.6rem 1fr; } .day-list .tag { grid-column: 2; } }
 @media (prefers-reduced-motion: reduce) { .day-list li.mine { animation: none; } }
+
+/* A pointer to the results on a phone, where they sit below the email. Hidden on wider screens, where both show at once. */
+.jump-results { display: none; align-items: center; gap: 0.35rem; align-self: flex-start; margin-top: 0.75rem; padding: 0.3rem 0.8rem 0.3rem 0.55rem; border-radius: 999px; background: var(--color-accent-soft); color: var(--color-accent-deep); font-size: 0.85rem; font-weight: 500; cursor: pointer; }
+.jump-results:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+@media (max-width: 739px) { .jump-results { display: inline-flex; } }

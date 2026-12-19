@@ -21,7 +21,7 @@ export function Deadline({ text, date }: { text: string | null; date?: string | 
   const tone = !date && !phrase ? "undated" : /^today$/i.test(phrase ?? "") ? "today" : "dated";
   return <span className={"deadline " + tone} title={date && text ? text : undefined}><CalendarDays size={13} />
     {label}
-    {!date && phrase && <span className="ml-1 text-[11px] opacity-70">· date not set</span>}
+    {!date && phrase && <span className="ml-1 text-[11px] opacity-70">· pick a date</span>}
   </span>;
 }
 
@@ -170,7 +170,7 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
       {error && <p role="alert" className="text-sm text-red-700 mb-3">{error}</p>}
       {invalid && <p role="alert" className="text-sm text-red-700 mb-3">Fix the edited task before adding.</p>}
       {added > 0 && available.length > 0 && <Button variant="text" className="mb-3 self-start" onClick={onViewTasks} disabled={saving}>
-        {added} added. View my tasks
+        {added} added. View on Calendar
       </Button>}
       {available.length > 0 ?
         <Button variant="primary" size="lg" block loading={saving} icon={<Plus />}
@@ -180,7 +180,7 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
         <Button variant="secondary" size="lg" block icon={<Check />} onClick={event => {
           // A fast response can change the action between the clicks of a double-click.
           if (event.detail < 2) onViewTasks();
-        }}>Added. View my tasks</Button>}
+        }}>Added. View on Calendar</Button>}
     </>
   );
 }

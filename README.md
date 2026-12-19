@@ -1,6 +1,6 @@
 # Nexora AI
 
-Paste an English email, select **Analyze email**, then review the suggested tasks and deadlines. Expand any suggestion to check its original sentence. Choose which items to add to **My tasks** and mark them complete there.
+Paste an English email, select **Analyze email**, then review the suggested tasks and deadlines. Expand any suggestion to check its original sentence. Choose which items to add to your tasks, then see and complete them on the **Calendar** page.
 
 Week 1 runs locally with React, TypeScript, Tailwind CSS and FastAPI. It uses English extraction rules and requires no email account, database server or AI key. Use sample data. The local server has one shared user, and restarting it clears saved tasks and their source sentences.
 

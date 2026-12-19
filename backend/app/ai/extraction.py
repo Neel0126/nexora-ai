@@ -13,7 +13,7 @@ _VERBS = (
 _ACTION = re.compile(rf"^(?:{_VERBS})\b", re.I)
 _POLITE = re.compile(
     r"^(?:(?:can|could|would|will) you |remember to |you (?:must|need to) )?"
-    r"(?:(?:please|kindly)[, ]+)?", re.I
+    r"(?:(?:also|just|quickly|still)[, ]+)?(?:(?:please|kindly)[, ]+)?(?:(?:also|just|quickly|still)[, ]+)?", re.I
 )
 _SEPARATOR = re.compile(
     rf"(?:[,;]\s*|\s+(?:and|then)\s+)(?:and |then )?"

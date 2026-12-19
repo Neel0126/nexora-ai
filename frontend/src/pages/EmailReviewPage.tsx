@@ -1,6 +1,6 @@
 import { Button } from "../components/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ListChecks, LoaderCircle, LockKeyhole, Mail, MousePointerClick, Pencil, Sparkles, SquarePen, Trash2 } from "lucide-react";
+import { ChevronDown, ListChecks, LoaderCircle, LockKeyhole, Mail, MousePointerClick, Pencil, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { SuggestionList } from "../components/SuggestionList";
 import { useEmailReview } from "../hooks/useEmailReview";
 import { InboxList } from "../components/InboxList";
@@ -203,6 +203,15 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
                 )}
               </div>
             </div>
+            {/* On a phone the results sit below the email, so point at them. */}
+            {(loading || review) && (
+              <button type="button" className="jump-results" onClick={() => results.current?.scrollIntoView({ block: "start" })}>
+                <ChevronDown size={16} />
+                {loading ? "Analyzing…" : review && review.suggestions.length > 0
+                  ? `${review.suggestions.length} suggested ${review.suggestions.length === 1 ? "task" : "tasks"}`
+                  : "No tasks found"}
+              </button>
+            )}
             {/* An opened inbox message is analyzed as soon as it opens. Editing it turns it into pasted text. */}
             {!selectedId && (
               <Button variant="primary" size="lg" block loading={loading} icon={<Sparkles />}
@@ -233,7 +242,9 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
                   <h3>{error ? "Couldn’t analyze email" : loading ? "Analyzing email…" :
                     review ? "No requests found" : "Ready for your email"}</h3>
                   <p>{error ?? (loading ? "Looking for requests and deadlines." : review ?
-                    "This email has no direct request, so there is nothing to suggest. Try one that asks for something, such as “Please send the report by Friday.”" :
+                    (selectedId
+                      ? "This message does not ask you to do anything, so there is nothing to suggest."
+                      : "This email has no direct request, so there is nothing to suggest. Try one that asks for something, such as “Please send the report by Friday.”") :
                     "Open a message on the left, or paste an email and choose Analyze email.")}</p>
                 </div>
               </>

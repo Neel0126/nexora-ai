@@ -5,7 +5,7 @@ import { LoaderCircle } from "lucide-react";
  * One set of buttons for the whole app, so every action looks and behaves the same.
  *
  * primary    the one main action of a panel (Analyze email, Add to my tasks, Connect)
- * secondary  a soft follow-up action (Added · View my tasks)
+ * secondary  a soft follow-up action (Added · View on Calendar)
  * quiet      an outlined side action (Disconnect, Review email, Close)
  * ghost      small utility actions inside content (Clear, Select all, Undo, Cancel)
  * danger     an action that removes something; `solid` is the final confirmation

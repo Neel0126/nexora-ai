@@ -32,7 +32,7 @@ From the commit tagged `feature-freeze`, no new features are added. Only bug fix
 | Working hours for free time are fixed at 09:00–18:00, minimum gap 30 minutes | Accept |
 | Only the primary calendar is read | Accept |
 | Pasted text has no arrival time, so "tomorrow" means tomorrow from now | Accept |
-| The 10 held-out evaluation emails have not been run | Run once, with `--final`, during the evaluation |
+| Local rules miss relative durations, a second request after "and", "Don't forget to …", and deadlines next to an "or" clause | Listed in week-8.md. Not fixed, so the holdout result stays valid |
 
 ## Before the freeze is final
 

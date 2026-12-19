@@ -1,6 +1,6 @@
 # Reliability and AI evaluation
 
-This file is in two parts. Reliability is done. The AI evaluation is done on the dev set and the adversarial emails. The held-out emails are run once, last.
+This file is in two parts. Reliability is done. The AI evaluation is done: the dev set, the adversarial emails and the one-time holdout run.
 
 ## Reliability
 
@@ -46,7 +46,7 @@ This file is in two parts. Reliability is done. The AI evaluation is done on the
 
 ## AI evaluation
 
-Status: the dev set and the adversarial emails are done. **The 10 held-out emails have not been run.** They are run once, with `--final`, after the code is final. Nothing below was tuned on them.
+Status: done. The 10 held-out emails were run **once** (2026-12-19) on the committed code, and the result is saved in `backend/eval/holdout_result.json`. The tool now refuses to run the holdout split again while that file exists. Nothing was tuned on the holdout, and nothing may be: any change to the local rules or the prompt from now on makes these numbers stale.
 
 All emails are synthetic. Gemini model used: `gemini-3.5-flash-lite`, temperature 0, run on 2026-12-19.
 
@@ -93,8 +93,33 @@ What the output showed:
 
 During the evaluation Gemini answered 429 and 503 for short spells, and every call fell back. The fallback was correct, but the user lost the AI review for a brief hiccup. The provider now retries once, after 1.5 seconds (at most 3, or the `Retry-After` value), for those two statuses only. Timeouts and other errors are not retried. The dev-set fallbacks dropped from 3 to 0.
 
-### Decision so far (not final until the holdout run)
+### Holdout set (10 emails, 10 labelled tasks), run once
 
-- Local rules stay the default and the only option unless the user turns Gemini on in Settings.
-- On the dev set Gemini did not beat the local rules: it made two real false tasks (cancelled request, other recipient) that the rules avoided, and it varies between runs. Its possible advantage is on wording the rules have never seen, which only the holdout can show.
-- Keep Gemini as an opt-in only if the holdout run shows it at least as good as the local rules, or better on the mistakes that matter (false tasks).
+| Method | Correct | Deadline wrong | Missed | False tasks | Fell back | Precision | Recall |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Local rules | 6 | 2 | 2 | 0 | n/a | 1.00 | 0.80 |
+| Gemini | 7 | 2 | 1 | 1 | 1 | 0.90 | 0.90 |
+
+Run with `--pause 4` between Gemini calls to avoid rate limits. One Gemini email still fell back to the local rules (which one was not recorded), so Gemini's row includes one local review. With 10 tasks, one task is 10 points of recall: this is far too small to call either method better.
+
+### Mistake table (holdout)
+
+| Email | Local rules | Gemini |
+| --- | --- | --- |
+| e22 Invoice: "Kindly pay it within 7 days." | Deadline missed: "within 7 days" is not recognized | correct |
+| e24 RSVP: "Please RSVP by 20 December 2026 and let us know about dietary needs." | Missed the second request (dietary needs) | Gave the dietary task the RSVP date, "by 20 December 2026" (wrong deadline) |
+| e25 Sender promises: "I will send the notes tomorrow. Please send me yours too." | correct | A task titled "Send notes" counts as one false task and one missed. It is either the sender's own promise or the right sentence with a title that lacks the labelled keyword "yours" |
+| e27 Lab report: "Don't forget to submit the lab report by Monday 9 AM." | Missed the task (probably read as a negation because of "Don't") | correct |
+| e28 Password: "Update your password before the end of the month, or your account will be locked." | Deadline dropped: the "or" clause makes the rules treat it as ambiguous | correct |
+| e30 Read beforehand: "Please read it beforehand." | correct | "beforehand" taken as a deadline (wrong deadline) |
+
+### All 30 emails together
+
+Local rules: 25 correct, 3 deadline wrong, 2 missed, 0 false. Gemini (second dev run plus holdout): 25 correct, 3 deadline wrong, 2 missed, 4 false. Same hits, same misses, but Gemini adds false tasks that the rules do not. Two of the four false tasks (e08 and e11, dev) are real: a cancelled request and a request addressed to someone else.
+
+### Decision
+
+- **Gemini does not clear the bar set before the run.** The bar was "at least as good as the local rules, or better on false tasks". Overall hits are equal, and Gemini is worse on false tasks (4 against 0 over 30 emails). It also differs between runs, can be rate limited, and sends email text outside the app.
+- **Local rules stay the default and the recommended method.** Their weaknesses are known and listed above: relative durations ("within 7 days"), a second request after "and", "Don't forget to …", deadlines inside a sentence with an "or" clause, and a false "Review" on notification emails.
+- **What to do with Gemini is the team's call.** Options: keep it as an experimental opt-in (off by default, clearly worded in Settings), or remove it from the pilot. Either way it must stay off by default and behind the user's agreement.
+- **Local-rule fixes** are not made here. The feature freeze applies, and tuning on these emails would make the holdout result meaningless. If the team fixes them, evaluate on new held-out emails.

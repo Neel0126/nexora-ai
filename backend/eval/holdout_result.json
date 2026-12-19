@@ -1,0 +1,36 @@
+[
+ {
+  "method": "local-rules",
+  "emails": 10,
+  "labelled": 10,
+  "suggested": 8,
+  "correct": 6,
+  "deadline_wrong": 2,
+  "missed": 2,
+  "false": 0,
+  "fallbacks": 0,
+  "examples": [
+   "e22 Invoice: deadline: 'Pay it within 7 days' got None, expected 'within 7 days'",
+   "e24 RSVP: missed: 'dietary'",
+   "e27 Lab report: missed: 'lab report'",
+   "e28 Password: deadline: 'Update your password before the end of the month, or your account will be locked' got None, expected 'before the end of the month'"
+  ]
+ },
+ {
+  "method": "gemini",
+  "emails": 10,
+  "labelled": 10,
+  "suggested": 10,
+  "correct": 7,
+  "deadline_wrong": 2,
+  "missed": 1,
+  "false": 1,
+  "fallbacks": 1,
+  "examples": [
+   "e24 RSVP: deadline: 'Share dietary needs' got 'by 20 December 2026', expected None",
+   "e25 Sender promises: false: 'Send notes'",
+   "e25 Sender promises: missed: 'yours'",
+   "e30 Read beforehand: deadline: 'Read the draft' got 'beforehand', expected None"
+  ]
+ }
+]

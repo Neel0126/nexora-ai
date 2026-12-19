@@ -282,6 +282,8 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
 .nav-link svg { width: 18px; height: 18px; flex: none; }
 .nav-link:hover { background: #f1ede3; color: var(--color-ink); }
 .nav-link[aria-current] { background: var(--color-accent-soft); color: var(--color-accent-deep); font-weight: 620; }
+/* The count pill shares the selected tab's tint, so it turns solid there to stay visible. */
+.nav-link[aria-current] .count { background: var(--color-accent); color: #fff; }
 .top-actions { display: flex; align-items: center; gap: 10px; justify-self: end; }
 .avatar {
   width: 36px; height: 36px; border-radius: 999px; background: var(--color-ink); color: var(--color-paper);
@@ -390,3 +392,7 @@ dialog.month-dialog::backdrop { background: rgb(31 30 29 / 0.35); }
 .view-switch button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.85rem; cursor: pointer; color: var(--color-muted); }
 .view-switch button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent-deep); font-weight: 500; }
 .view-switch button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+/* The List / Month switch sits on its own row now that the Calendar page has no title block. */
+.view-bar { display: flex; justify-content: flex-end; margin: 1.5rem 0 1rem; }
+.view-bar .view-switch { margin-left: 0; }

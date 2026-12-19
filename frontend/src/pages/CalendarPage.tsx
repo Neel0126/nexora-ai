@@ -115,11 +115,8 @@ export function CalendarPage({ onOpenMessage, onSettings, onReview }: { onOpenMe
 
   return (
     <>
-      <div className="intro">
-        <div>
-          <h1>Calendar</h1>
-          <p>{view === "month" ? "Your tasks by day. A task sits on its planned time, or else its due date." : "Every task you approved, soonest due date first. Open a task's arrow to see the sentence it came from."}</p>
-        </div>
+      <h1 className="sr-only">Calendar</h1>
+      <div className="view-bar">
         <div className="view-switch" role="group" aria-label="View">
           <button type="button" aria-pressed={view === "list"} onClick={() => changeView("list")}><ListChecks size={16} />List</button>
           <button type="button" aria-pressed={view === "month"} onClick={() => changeView("month")}><CalendarDays size={16} />Month</button>

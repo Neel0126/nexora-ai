@@ -1,6 +1,6 @@
 import { Button } from "../components/ui";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, FileText, ListChecks, LoaderCircle, LockKeyhole, Mail, Sparkles, Trash2 } from "lucide-react";
+import { ListChecks, LoaderCircle, LockKeyhole, Mail, Sparkles, Trash2 } from "lucide-react";
 import { SuggestionList } from "../components/SuggestionList";
 import { useEmailReview } from "../hooks/useEmailReview";
 import examples from "../examples.json";
@@ -123,22 +123,6 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
               <h2 className="heading min-w-0"><span className="tile"><Mail /></span>
                 <span className="truncate">{current ? current.subject : "Email"}</span>
               </h2>
-              <label className="examples">
-                <FileText size={15} /> Examples <ChevronDown size={14} />
-                <select aria-label="Choose an example email" value="" disabled={saving}
-                  onChange={event => {
-                    const text = examples[Number(event.target.value)].body;
-                    reset();
-                    setSelectedId(null);
-                    messageId.current = undefined;
-                    receivedAt.current = undefined;
-                    setBody(text);
-                    void analyze(text);
-                  }}>
-                  <option value="" disabled>Choose an example</option>
-                  {examples.map((item, i) => <option value={i} key={item.name}>{item.name}</option>)}
-                </select>
-              </label>
             </div>
             {current && <p className="mail-meta">From {senderName(current.sender)}, {formatReceived(current.received_at)}</p>}
             {inboxError && <p role="alert" className="text-red-700 text-sm mb-3">{inboxError}</p>}
@@ -167,15 +151,11 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
                 <span id="body-length" className={tooLong ? "text-red-700" : ""}>
                   {count.toLocaleString("en-US")} {tooLong ? "/ 20,000 characters" : "characters"}
                 </span>
-                {review?.summary && <Button variant="ghost" size="sm" className="ml-auto" popoverTarget="summary">Summary</Button>}
-                <Button variant="ghost" size="sm" disabled={!body || saving} icon={<Trash2 />}
-                  onClick={() => { edit(""); editor.current?.focus(); }}>Clear</Button>
+                {!selectedId && (
+                  <Button variant="ghost" size="sm" className="ml-auto" disabled={!body || saving} icon={<Trash2 />}
+                    onClick={() => { edit(""); editor.current?.focus(); }}>Clear</Button>
+                )}
               </div>
-            </div>
-            <div popover="auto" id="summary" className="popover-box">
-              <h2 className="heading mb-2">Email summary</h2>
-              <p className="break-words">{review?.summary}</p>
-              <Button variant="quiet" size="sm" className="mt-4" popoverTarget="summary">Close</Button>
             </div>
             {/* An opened inbox message is analyzed as soon as it opens. Editing it turns it into pasted text. */}
             {!selectedId && (
@@ -190,6 +170,12 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
             {review?.suggestions.length === 100 &&
               <p className="mb-3 text-sm text-muted">Review is limited to 100 requests. Check longer emails in sections.</p>}
             {error && review && <p role="alert" className="text-red-700 mb-3 text-sm">{error}</p>}
+            {review?.summary && (
+              <div className="summary-card">
+                <h2><Sparkles size={15} /> Summary</h2>
+                <p>{review.summary}</p>
+              </div>
+            )}
             {review && review.suggestions.length > 0 ? (
               <SuggestionList suggestions={review.suggestions} onViewTasks={onViewTasks}
                 reviewing={loading} saving={saving} setSaving={setSaving} />

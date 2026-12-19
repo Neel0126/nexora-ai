@@ -296,3 +296,8 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
 .inbox-head .heading { white-space: nowrap; font-size: 18px; gap: 10px; min-width: 0; }
 .mail-layout { margin-top: 24px; }
 @media (min-width: 900px) { .inbox-panel { top: 92px; } }
+
+/* Summary shown above the suggested tasks */
+.summary-card { background: var(--color-accent-soft); border: 1px solid #ecd2c3; border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; }
+.summary-card h2 { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--color-accent-deep); margin-bottom: 4px; }
+.summary-card p { font-size: 15px; line-height: 1.55; color: var(--color-ink); overflow-wrap: anywhere; }

@@ -177,6 +177,14 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
 }
 
 /* Landing page */
+.landing-header { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--color-paper) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid transparent; }
+.landing-nav { display: none; gap: 4px; margin-left: auto; margin-right: 8px; }
+@media (min-width: 720px) { .landing-nav { display: flex; } }
+.landing-nav a { padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 560; color: var(--color-muted); transition: background-color .15s, color .15s; }
+.landing-nav a:hover { background: #f1ede3; color: var(--color-ink); }
+.landing [id] { scroll-margin-top: 88px; }
+html:has(.landing) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(.landing) { scroll-behavior: auto; } }
 .landing-hero { display: grid; gap: 28px; align-items: end; padding: 40px 0 36px; }
 @media (min-width: 900px) { .landing-hero { grid-template-columns: 1.4fr 1fr; gap: 48px; padding: 56px 0 44px; } }
 .landing-hero h1 { font-size: clamp(38px, 5.6vw, 64px); line-height: 1.06; letter-spacing: -.03em; max-width: 19ch; }
@@ -187,6 +195,18 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
 /* The live example: one workbench, the email on the left and its tasks on the right */
 .demo { display: grid; border: 1px solid var(--color-line); border-radius: 18px; background: var(--color-card); box-shadow: 0 24px 50px -30px #4a3a2a55; overflow: hidden; }
 @media (min-width: 800px) { .demo { grid-template-columns: 1.25fr 1fr; } }
+.demo-states { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 12px 28px; border-bottom: 1px solid var(--color-line); background: #f8f3e9; font-size: 12px; font-weight: 600; color: var(--color-muted); }
+.demo-states li:not(.demo-sample) { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--color-line); background: var(--color-card); transition: background-color .2s, color .2s, border-color .2s; }
+.demo-states li[data-done] { background: var(--color-accent-soft); border-color: #ecd2c3; color: var(--color-accent-deep); }
+.demo-states li[aria-current] { border-color: var(--color-accent); }
+.demo-states .demo-sample { margin-left: auto; font-weight: 500; font-style: italic; }
+.faq { border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-card); overflow: hidden; }
+.faq details + details { border-top: 1px solid var(--color-line); }
+.faq summary { cursor: pointer; padding: 16px 22px; font-weight: 560; min-height: 44px; }
+.faq summary:hover { color: var(--color-accent-deep); }
+.faq p { padding: 0 22px 18px; color: #4a4843; line-height: 1.6; max-width: 62ch; }
+.faq details:target { background: #f8f3e9; }
+@media (prefers-reduced-motion: reduce) { .demo-states li, .src, .plain, .demo-list li, .demo-list .box { transition: none; } }
 .demo-pane { padding: 28px; display: flex; flex-direction: column; gap: 16px; }
 .demo-mail { background: var(--color-card); }
 .demo-tasks { background: #f8f3e9; border-top: 1px dashed #d3cdbd; }

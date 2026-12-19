@@ -39,8 +39,15 @@ export function LandingDemo() {
         kept("budget") ? "1 task still needs a date." : ""].filter(Boolean).join(" ");
 
   return (
-    <section className="demo" aria-labelledby="demo-title">
+    <section className="demo" id="example" aria-labelledby="demo-title">
       <h2 id="demo-title" className="sr-only">Live example</h2>
+      <ol className="demo-states" aria-label="Sample workflow: what happens to an email">
+        <li data-done="true">Email</li>
+        <li data-done="true">Suggested</li>
+        <li data-done={added ? "true" : undefined} aria-current={!added ? "step" : undefined}>Approved by you</li>
+        <li data-done={added ? "true" : undefined}>On your day</li>
+        <li className="demo-sample">Sample workflow, not your data</li>
+      </ol>
       <div className="demo-pane demo-mail">
         <p className="demo-label"><Mail size={15} /> From Priya · Project handover</p>
         <p className="demo-body">

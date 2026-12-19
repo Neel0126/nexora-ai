@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Check, LoaderCircle, LogIn, X } from "lucide-react";
 import { LandingDemo } from "../components/LandingDemo";
 import { ButtonLink, Button } from "../components/ui";
@@ -26,8 +27,33 @@ const STEPS = [
   ["Start your day with a briefing", "See your events and tasks in one list, with what is overdue or due called out first."],
 ] as const;
 
+const NAV = [
+  ["example", "Example"],
+  ["how", "How it works"],
+  ["control", "Your control"],
+  ["faq", "Questions"],
+] as const;
+
+const FAQ = [
+  ["id-readonly", "What does read-only mean?", "Nexora can look at your mail and calendar. It cannot send, edit, move or delete anything in them."],
+  ["id-ai", "When is an AI service used?", "Only after you turn on a switch in Settings, for email review, the daily summary, or both. With both off, simple local rules do the work and nothing leaves Nexora."],
+  ["id-calendar", "Does it change my calendar?", "Not your own events. A task goes onto a separate Nexora tasks calendar only if you allow that and press the button."],
+  ["id-delete", "Can I leave and take my data with me?", "Yes. In Settings you can disconnect Gmail or Calendar, or delete everything."],
+] as const;
+
 export function SignInPage() {
   const { phase, status, error, signInDev, retry } = useAuth();
+
+  // Opening a link like #id-ai (from the trust section) should open that answer, not only scroll to it.
+  useEffect(() => {
+    const open = () => {
+      const el = document.getElementById(window.location.hash.slice(1));
+      if (el instanceof HTMLDetailsElement) el.open = true;
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
 
   const action = (
     <div className="start-card" id="start">
@@ -63,13 +89,21 @@ export function SignInPage() {
 
   return (
     <div className="landing">
-      <header className="container-width flex items-center justify-between h-[72px]">
-        <div className="flex items-center gap-2.5 text-[24px] font-medium tracking-tight font-serif">
-          <img src="/nexora.svg" width="30" height="30" alt="" /> Nexora
+      <header className="landing-header">
+        <div className="container-width flex items-center justify-between gap-4 h-[72px]">
+          <a href="#start" className="flex items-center gap-2.5 text-[24px] font-medium tracking-tight font-serif" aria-label="Nexora, back to top">
+            <img src="/nexora.svg" width="30" height="30" alt="" /> Nexora
+          </a>
+          <nav aria-label="On this page" className="landing-nav">
+            {NAV.map(([id, label]) => <a key={id} href={"#" + id}>{label}</a>)}
+          </nav>
+          {phase === "signed-out" && status?.mode === "google" && (
+            <ButtonLink variant="quiet" size="sm" href="/api/v1/auth/google/login">Sign in</ButtonLink>
+          )}
+          {phase === "signed-out" && status?.mode === "dev" && (
+            <ButtonLink variant="quiet" size="sm" href="#start">Sign in</ButtonLink>
+          )}
         </div>
-        {phase === "signed-out" && status?.mode === "google" && (
-          <ButtonLink variant="quiet" size="sm" href="/api/v1/auth/google/login">Sign in</ButtonLink>
-        )}
       </header>
 
       <main className="container-width">
@@ -77,8 +111,8 @@ export function SignInPage() {
           <div>
             <h1 id="hero-title">Turn email into tasks you approve.</h1>
             <p className="lede">
-              Nexora reads an email, suggests the tasks and deadlines in it, and shows the sentence each one came from.
-              Nothing is added until you say so. Approved tasks land on your calendar and in a daily briefing.
+              Nexora reads an email and suggests the tasks and deadlines in it, each with the sentence it came from.
+              Nothing is kept until you approve it, and AI stays off until you turn it on.
             </p>
           </div>
           {action}
@@ -86,7 +120,7 @@ export function SignInPage() {
 
         <LandingDemo />
 
-        <section className="landing-section" aria-labelledby="how-title">
+        <section className="landing-section" id="how" aria-labelledby="how-title">
           <h2 id="how-title" className="display text-[30px] mb-8">How it works</h2>
           <ol className="step-list">
             {STEPS.map(([title, text], i) => (
@@ -99,10 +133,10 @@ export function SignInPage() {
           </ol>
         </section>
 
-        <section className="landing-section" aria-labelledby="privacy-title">
+        <section className="landing-section" id="control" aria-labelledby="privacy-title">
           <h2 id="privacy-title" className="display text-[30px]">You stay in control.</h2>
           <p className="text-muted mt-3 max-w-[56ch] leading-relaxed">
-            Access to your mail and calendar is read-only, and every AI feature is off until you switch it on.
+            Access to your mail and calendar is <a className="btn-text" href="#id-readonly">read-only</a>, and every <a className="btn-text" href="#id-ai">AI feature</a> is off until you switch it on.
           </p>
           <div className="trust">
             <div>
@@ -113,6 +147,18 @@ export function SignInPage() {
               <h3>Nexora never</h3>
               <ul>{NEVER.map(t => <li key={t}><X size={18} className="no" /> <span>{t}</span></li>)}</ul>
             </div>
+          </div>
+        </section>
+
+        <section className="landing-section" id="faq" aria-labelledby="faq-title">
+          <h2 id="faq-title" className="display text-[30px] mb-6">Questions</h2>
+          <div className="faq">
+            {FAQ.map(([id, q, a]) => (
+              <details key={id} id={id}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
           </div>
         </section>
       </main>

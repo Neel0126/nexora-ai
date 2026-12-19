@@ -177,10 +177,13 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
               <p className="break-words">{review?.summary}</p>
               <Button variant="quiet" size="sm" className="mt-4" popoverTarget="summary">Close</Button>
             </div>
-            <Button variant="primary" size="lg" block loading={loading} icon={<Sparkles />}
-              disabled={tooLong || saving || !body.trim()} onClick={submit}>
-              {loading ? "Analyzing…" : "Analyze email"}
-            </Button>
+            {/* An opened inbox message is analyzed as soon as it opens. Editing it turns it into pasted text. */}
+            {!selectedId && (
+              <Button variant="primary" size="lg" block loading={loading} icon={<Sparkles />}
+                disabled={tooLong || saving || !body.trim()} onClick={submit}>
+                {loading ? "Analyzing…" : "Analyze email"}
+              </Button>
+            )}
           </section>
 
           <section ref={results} className="panel flex flex-col scroll-mt-20" aria-live="polite" aria-busy={loading}>

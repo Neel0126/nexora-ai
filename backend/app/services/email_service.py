@@ -13,6 +13,7 @@ from app.ai.providers.base import AIProvider
 from app.ai.providers.local import LocalProvider
 from app.schemas.email import Candidate, EmailSource, FallbackReason, ProviderReview, Review, Suggestion
 from app.utils.dates import DEFAULT_TIME_ZONE, resolve_deadline
+from app.utils.email_text import prepare_body
 from app.utils.text import split_unquoted_sentences
 
 
@@ -63,7 +64,8 @@ class EmailReviewService:
         received_at: str | None = None,
         time_zone: str | None = None,
     ) -> Review:
-        sentences = split_unquoted_sentences(body)
+        # Pasted HTML is read as text. The identity below still uses what was pasted, so it stays stable.
+        sentences = split_unquoted_sentences(prepare_body(body))
         self._arrived = datetime.fromisoformat(received_at) if received_at else None
         self._zone = ZoneInfo(time_zone or DEFAULT_TIME_ZONE)
         message_id = source_message_id or _digest(body.strip().replace("\r\n", "\n"))

@@ -82,6 +82,27 @@ def html_to_text(html: str) -> str:
     return "\n".join(parser.lines)
 
 
+_HTML_TAG = re.compile(
+    r"<\s*/?\s*(?:html|head|body|p|div|br|li|ul|ol|table|tr|td|th|span|a|strong|b|em|i|u|h[1-6]|blockquote|hr|img|font|center)\b[^>]*>",
+    re.I,
+)
+_HTML_DOCUMENT = re.compile(r"^\s*(?:<!doctype\s+html|<html\b)", re.I)
+
+
+def looks_like_html(text: str) -> bool:
+    """True for pasted HTML source. Plain text with an address such as <a@b.c> or 'a < b' is not HTML."""
+    return bool(_HTML_DOCUMENT.match(text)) or len(_HTML_TAG.findall(text)) >= 2
+
+
+def prepare_body(text: str) -> str:
+    """The text that review reads. Pasted HTML is converted the same way as Gmail messages."""
+    if looks_like_html(text):
+        converted = clean_body(html_to_text(text))
+        if converted:
+            return converted
+    return text
+
+
 def clean_body(text: str) -> str:
     """Normalize whitespace and drop signature footers. Quoted lines are kept."""
     text = _INVISIBLE.sub("", unescape(text)).replace("\r\n", "\n").replace("\r", "\n")

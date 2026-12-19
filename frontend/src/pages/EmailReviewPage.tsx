@@ -1,9 +1,11 @@
 import { Button } from "../components/ui";
-import { useEffect, useRef, useState } from "react";
-import { ListChecks, LoaderCircle, LockKeyhole, Mail, MousePointerClick, Sparkles, SquarePen, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ListChecks, LoaderCircle, LockKeyhole, Mail, MousePointerClick, Pencil, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { SuggestionList } from "../components/SuggestionList";
 import { useEmailReview } from "../hooks/useEmailReview";
 import { InboxList } from "../components/InboxList";
+import { MailReader } from "../components/MailReader";
+import { useAppStore } from "../store/appStore";
 import { formatReceived, senderName } from "../services/dates";
 import { GmailReconnectError, apiClient } from "../services/api";
 import { getExternalAiConsent } from "../services/preferences";
@@ -19,6 +21,17 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
   onMessageOpened?: () => void;
 }) {
   const { user } = useAuth();
+  const { tasks } = useAppStore();
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const addedCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const task of tasks) {
+      if (task.source_type === "email" && task.source_message_id) {
+        counts.set(task.source_message_id, (counts.get(task.source_message_id) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [tasks]);
   const [body, setBody] = useState("");
   // Nothing is open when the page loads. Pasting is a choice the person makes.
   const [pasting, setPasting] = useState(false);
@@ -95,6 +108,16 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
     setPasting(true);
   }
 
+  function editCopy() {
+    // The opened message stays as it was. What continues is a pasted copy of its text.
+    reset();
+    setHighlight(null);
+    setSelectedId(null);
+    messageId.current = undefined;
+    receivedAt.current = undefined;
+    setPasting(true);
+  }
+
   function edit(text: string) {
     reset();
     setSelectedId(null);
@@ -122,7 +145,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
       )}
       <div className="mail-layout">
         <InboxList items={inbox} label={inboxLabel} selectedId={selectedId} disabled={saving}
-          onSelect={id => void openInboxMessage(id)} />
+          onSelect={id => void openInboxMessage(id)} addedCounts={addedCounts} />
 
         <div className="mail-main">
           {!showEditor ? (
@@ -141,32 +164,37 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
                 <span className="truncate">{current ? current.subject : "Pasted email"}</span>
               </h2>
               {!pasting && (
-                <Button variant="quiet" size="sm" icon={<SquarePen />} disabled={saving} onClick={startNew}>Paste email</Button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button variant="ghost" size="sm" icon={<Pencil />} disabled={saving} onClick={editCopy}>Edit a copy</Button>
+                  <Button variant="quiet" size="sm" icon={<SquarePen />} disabled={saving} onClick={startNew}>Paste email</Button>
+                </div>
               )}
             </div>
             {current && <p className="mail-meta">From {senderName(current.sender)}, {formatReceived(current.received_at)}</p>}
             {inboxError && <p role="alert" className="text-red-700 text-sm mb-3">{inboxError}</p>}
             <div className="editor">
-              <textarea
-                ref={editor} aria-label="Email content" value={body}
-                aria-invalid={tooLong} aria-describedby="body-length"
-                disabled={saving} spellCheck={false} placeholder="Paste your email here…"
-                onChange={event => edit(event.target.value)}
-                onPaste={event => {
-                  const target = event.currentTarget;
-                  if ((target.selectionStart === 0 && target.selectionEnd === body.length)) {
-                    messageId.current = crypto.randomUUID();
-                    event.preventDefault();
-                    edit(event.clipboardData.getData("text/plain"));
-                  }
-                }}
-                onKeyDown={event => {
-                  if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !tooLong && body.trim() && !loading) {
-                    event.preventDefault();
-                    submit();
-                  }
-                }}
-              />
+              {selectedId ? <MailReader body={body} sentence={highlight} /> : (
+                <textarea
+                  ref={editor} aria-label="Email content" value={body}
+                  aria-invalid={tooLong} aria-describedby="body-length"
+                  disabled={saving} spellCheck={false} placeholder="Paste your email here…"
+                  onChange={event => edit(event.target.value)}
+                  onPaste={event => {
+                    const target = event.currentTarget;
+                    if ((target.selectionStart === 0 && target.selectionEnd === body.length)) {
+                      messageId.current = crypto.randomUUID();
+                      event.preventDefault();
+                      edit(event.clipboardData.getData("text/plain"));
+                    }
+                  }}
+                  onKeyDown={event => {
+                    if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !tooLong && body.trim() && !loading) {
+                      event.preventDefault();
+                      submit();
+                    }
+                  }}
+                />
+              )}
               <div className="flex justify-between items-center text-[13px] text-muted">
                 <span id="body-length" className={tooLong ? "text-red-700" : ""}>
                   {count.toLocaleString("en-US")} {tooLong ? "/ 20,000 characters" : "characters"}
@@ -197,7 +225,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
               </div>
             )}
             {review && review.suggestions.length > 0 ? (
-              <SuggestionList suggestions={review.suggestions} onViewTasks={onViewTasks}
+              <SuggestionList suggestions={review.suggestions} onViewTasks={onViewTasks} onHighlight={setHighlight}
                 reviewing={loading} saving={saving} setSaving={setSaving} />
             ) : (
               <>

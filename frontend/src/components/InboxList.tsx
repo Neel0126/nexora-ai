@@ -1,15 +1,17 @@
-import { Inbox } from "lucide-react";
+import { Check, Inbox } from "lucide-react";
 import { formatReceived, senderName } from "../services/dates";
 import type { InboxSummary } from "../types";
 
 /** The left column of Email review: a mail-style list. Choosing a message opens it on the right. */
-export function InboxList({ items, label, selectedId, disabled, onSelect }: {
+export function InboxList({ items, label, selectedId, disabled, onSelect, addedCounts }: {
   items: InboxSummary[];
   /** "Gmail inbox" or "Sample inbox". */
   label: string;
   selectedId: string | null;
   disabled: boolean;
   onSelect: (id: string) => void;
+  /** Message id to how many of its suggested tasks were added. */
+  addedCounts: Map<string, number>;
 }) {
   return (
     <aside className="panel inbox-panel" aria-label={label}>
@@ -30,6 +32,9 @@ export function InboxList({ items, label, selectedId, disabled, onSelect }: {
                 </span>
                 <span className="inbox-subject">{item.subject}</span>
                 <span className="inbox-snippet">{item.snippet}</span>
+                {(addedCounts.get(item.id) ?? 0) > 0 && (
+                  <span className="inbox-added"><Check size={12} strokeWidth={3} /> {addedCounts.get(item.id)} {addedCounts.get(item.id) === 1 ? "task" : "tasks"} added</span>
+                )}
               </button>
             </li>
           ))}

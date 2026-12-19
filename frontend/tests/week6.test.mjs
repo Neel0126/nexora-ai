@@ -91,3 +91,21 @@ test("inbox rows show a readable sender and a short time", async () => {
   assert.equal(formatReceived("2025-03-02T09:30:00", now), "2 Mar 2025");
   assert.equal(formatReceived("not a date", now), "");
 });
+
+test("a task's source sentence is found in the email so it can be highlighted", async () => {
+  const { locateSentence, segmentBody } = await import("../src/services/highlight.ts");
+  const body = "Hello Alex,\nThe project review is Friday.\nPlease send the slides\nby Thursday.\nThanks";
+  const exact = "Please send the slides";
+  assert.deepEqual(segmentBody(body, exact).map(p => [p.text, p.mark]), [
+    ["Hello Alex,\nThe project review is Friday.\n", false], ["Please send the slides", true], ["\nby Thursday.\nThanks", false]]);
+  // The sentence was joined onto one line, while the message wraps it.
+  const wrapped = "Please send the slides by Thursday.";
+  const range = locateSentence(body, wrapped);
+  assert.equal(body.slice(range[0], range[1]), "Please send the slides\nby Thursday.");
+  assert.equal(locateSentence(body, "Not in the email."), null);
+  assert.deepEqual(segmentBody(body, null), [{ text: body, mark: false }]);
+  assert.deepEqual(segmentBody(body, "Not in the email."), [{ text: body, mark: false }]);
+  // Characters that matter in patterns are matched as plain text.
+  assert.ok(locateSentence("Pay (Rs. 5,000) today?", "Pay (Rs. 5,000) today?"));
+  assert.ok(locateSentence("Pay  (Rs. 5,000)\ntoday?", "Pay (Rs. 5,000) today?"));
+});

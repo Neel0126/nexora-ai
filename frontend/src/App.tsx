@@ -1,17 +1,29 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { EmailReviewPage } from "./pages/EmailReviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { CalendarPage } from "./pages/CalendarPage";
 import { TodayBriefingPage } from "./pages/TodayBriefingPage";
 import { TodayPage } from "./pages/TodayPage";
 import { NavBar } from "./components/NavBar";
-import type { AppRoute } from "./routes";
+import { hashForRoute, routeFromHash, type AppRoute } from "./routes";
 import { SignInPage } from "./pages/SignInPage";
 import { AppStoreProvider, useAppStore } from "./store/appStore";
 import { AuthProvider, useAuth } from "./store/authStore";
 
 function AppShell() {
-  const [route, setRoute] = useState<AppRoute>("review");
+  // The page is kept in the address (#calendar), so a refresh or a bookmark opens the same page and Back works.
+  const [route, setRouteState] = useState<AppRoute>(() => routeFromHash(window.location.hash));
+  const setRoute = useCallback((next: AppRoute) => {
+    setRouteState(next);
+    const hash = hashForRoute(next);
+    if (window.location.hash !== hash) window.history.pushState(null, "", window.location.pathname + window.location.search + hash);
+  }, []);
+  useEffect(() => {
+    const follow = () => setRouteState(routeFromHash(window.location.hash));
+    window.addEventListener("popstate", follow);
+    window.addEventListener("hashchange", follow);
+    return () => { window.removeEventListener("popstate", follow); window.removeEventListener("hashchange", follow); };
+  }, []);
   const [openMessage, setOpenMessage] = useState<string | null>(null);
   const { tasks } = useAppStore();
   const { user, status, signOut } = useAuth();

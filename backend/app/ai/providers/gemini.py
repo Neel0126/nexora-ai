@@ -62,17 +62,15 @@ class GeminiProvider:
             asked = RETRY_DELAY_SECONDS
         return max(0.0, min(asked, MAX_RETRY_DELAY_SECONDS))
 
-    def review(self, sentences: list[str]) -> object:
+    def _generate(self, body: dict) -> object:
+        """POST one generateContent request (one quick retry on 429/503) and return the JSON the model wrote."""
         if not self.is_configured():
             raise GeminiError("not_configured")
         url = f"{API_ROOT}/{self.model}:generateContent"
         try:
             with httpx.Client(transport=self._transport, timeout=self._settings.gemini_timeout_seconds) as client:
                 for attempt in range(2):
-                    response = client.post(
-                        url, json=self.build_request(sentences),
-                        headers={"x-goog-api-key": self._settings.gemini_api_key},
-                    )
+                    response = client.post(url, json=body, headers={"x-goog-api-key": self._settings.gemini_api_key})
                     if response.status_code not in RETRY_STATUSES or attempt == 1:
                         break
                     _sleep(self._retry_delay(response))
@@ -89,3 +87,17 @@ class GeminiProvider:
             return json.loads(text)
         except Exception:
             raise GeminiError("unreadable_response") from None
+
+    def review(self, sentences: list[str]) -> object:
+        return self._generate(self.build_request(sentences))
+
+    def write_json(self, system_prompt: str, payload: dict, schema: dict, max_tokens: int = 1024) -> object:
+        """A structured answer to a prompt. Used for the daily summary. The payload is data, never instructions."""
+        return self._generate({
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": json.dumps(payload)}]}],
+            "generationConfig": {
+                "temperature": 0.2, "maxOutputTokens": max_tokens,
+                "responseMimeType": "application/json", "responseSchema": schema,
+            },
+        })

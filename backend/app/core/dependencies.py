@@ -123,6 +123,13 @@ def get_calendar_writer(
     return None
 
 
+def get_briefing_ai(settings: Settings = Depends(get_app_settings)) -> GeminiProvider | None:
+    """Gemini for the daily summary, only where the server is set up for it. The person's consent is checked per request."""
+    if settings.review_provider == "gemini" and settings.gemini_api_key:
+        return GeminiProvider(settings)
+    return None
+
+
 def get_review_provider(settings: Settings = Depends(get_app_settings)) -> AIProvider:
     if settings.review_provider == "gemini" and settings.gemini_api_key:
         return GeminiProvider(settings)

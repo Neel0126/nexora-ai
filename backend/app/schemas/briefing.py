@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.task import TaskRead
 
@@ -56,3 +56,19 @@ class BriefingResponse(BaseModel):
     scheduled: list[TaskRead] = Field(default_factory=list)
     summary: BriefingSummary = Field(default_factory=BriefingSummary)
     warnings: list[str] = Field(default_factory=list)
+
+
+AiFallback = Literal["consent_required", "not_available", "provider_failed"]
+
+
+class AiSummaryRequest(BaseModel):
+    """Strict like every write: unknown fields are refused. Consent must be an explicit true."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
+    external_processing_consent: bool = False
+
+
+class AiSummaryResponse(BaseModel):
+    summary: str | None = None
+    source: Literal["gemini", "local"] = "local"
+    fallback_reason: AiFallback | None = None

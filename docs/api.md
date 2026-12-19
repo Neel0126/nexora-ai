@@ -52,6 +52,7 @@ An informational message returns an empty array. The local provider considers up
 | DELETE /tasks/{id} | None | 204 with no body |
 | GET /calendar/range?first=&last=&time_zone= | Both days in YYYY-MM-DD, at most 42 days | 200 with read-only Google Calendar events for those days (samples for a test user). 503 when no calendar is connected, 409 `calendar_reconnect_required`, 502 `calendar_unavailable`, 422 for a bad range. Used by the month view. |
 | GET /briefing/today | Optional local_date query in YYYY-MM-DD | 200 with local_date, headline, events, tasks and warnings |
+| POST /briefing/ai-summary | `{ "external_processing_consent": true }`, optional `local_date` and `time_zone` query | 200 with `summary`, `source` (`gemini` or `local`) and `fallback_reason` (`consent_required`, `not_available`, `provider_failed`). Calls Gemini only with consent and only where the server has `REVIEW_PROVIDER=gemini` and a key |
 
 Example task response
 

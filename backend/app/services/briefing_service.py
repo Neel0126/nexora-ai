@@ -56,7 +56,9 @@ class BriefingService:
         today = local_date.isoformat()
         overdue = sorted((t for t in open_tasks if t.due_date and t.due_date < today), key=lambda t: t.due_date or "")
         due_today = [t for t in open_tasks if t.due_date == today]
-        needs_date = [t for t in open_tasks if t.due_date is None and t.needs_deadline_review]
+        # A task with a planned time has a date in practice, so it never "needs a date".
+        needs_date = [t for t in open_tasks
+                      if t.due_date is None and t.needs_deadline_review and not (t.scheduled_start and t.scheduled_end)]
 
         events: list[CalendarEventSummary] = []
         status: CalendarStatus = "not_connected"
@@ -91,5 +93,5 @@ class BriefingService:
             local_date=local_date, headline=headline, events=events, tasks=tasks, calendar_status=status,
             free_slots=slots, overdue=overdue, due_today=due_today, needs_date=needs_date, warnings=warnings,
             scheduled=scheduled,
-            summary=summarize(events, slots, overdue, due_today, needs_date, has_calendar, zone, now),
+            summary=summarize(events, slots, overdue, due_today, needs_date, has_calendar, zone, now, planned=scheduled),
         )

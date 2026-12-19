@@ -46,3 +46,39 @@ export function summaryLines(briefing: Pick<DailyBriefing, "summary" | "headline
   if (lines?.length) return lines;
   return briefing.headline ? [briefing.headline] : [];
 }
+
+export interface TimelineItem {
+  id: string;
+  kind: "event" | "task";
+  title: string;
+  /** "10:00–10:30" or "All day" */
+  label: string;
+  allDay: boolean;
+  /** Minutes since midnight in the viewer's zone, used only to sort. */
+  sort: number;
+  onCalendar: boolean;
+}
+
+/** Today's Google events and planned Nexora tasks in one list, all-day first and then by start time.
+ *  A planned task that was added to Google is shown once, as the task. */
+export function dayTimeline(briefing: Pick<DailyBriefing, "events" | "scheduled">): TimelineItem[] {
+  const minutes = (iso: string) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? Number.MAX_SAFE_INTEGER : date.getHours() * 60 + date.getMinutes();
+  };
+  const tasks: TimelineItem[] = (briefing.scheduled ?? [])
+    .filter(task => task.scheduled_start && task.scheduled_end)
+    .map(task => ({
+      id: "task-" + task.id, kind: "task", title: task.title, allDay: false, sort: minutes(task.scheduled_start ?? ""),
+      label: eventTimeLabel({ id: "", title: "", is_all_day: false, start_iso: task.scheduled_start ?? "", end_iso: task.scheduled_end ?? "" }),
+      onCalendar: !!task.calendar_event_id,
+    }));
+  const linked = new Set((briefing.scheduled ?? []).map(task => task.calendar_event_id).filter(Boolean));
+  const events: TimelineItem[] = (briefing.events ?? [])
+    .filter(event => !linked.has(event.id))
+    .map(event => ({
+      id: "event-" + event.id, kind: "event", title: event.title, allDay: event.is_all_day,
+      sort: event.is_all_day ? -1 : minutes(event.start_iso), label: eventTimeLabel(event), onCalendar: false,
+    }));
+  return [...events, ...tasks].sort((a, b) => a.sort - b.sort);
+}

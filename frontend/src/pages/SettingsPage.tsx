@@ -5,7 +5,7 @@ import { CalendarPanel } from "../components/CalendarPanel";
 import { CalendarWritePanel } from "../components/CalendarWritePanel";
 import { GmailPanel } from "../components/GmailPanel";
 import { apiClient } from "../services/api";
-import { getExternalAiConsent, setExternalAiConsent } from "../services/preferences";
+import { getExternalAiConsent, setBriefingAiConsent, setExternalAiConsent } from "../services/preferences";
 import { useAuth } from "../store/authStore";
 import type { AccountSummary, DeleteDataResult } from "../types";
 
@@ -39,7 +39,7 @@ export function SettingsPage() {
     setDeleteError(null);
     try {
       const done = await apiClient.deleteAccountData();
-      if (user) setExternalAiConsent(user.id, false);
+      if (user) { setExternalAiConsent(user.id, false); setBriefingAiConsent(user.id, false); }
       setResult(done);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Could not delete your data. Nothing was confirmed deleted. Try again.");

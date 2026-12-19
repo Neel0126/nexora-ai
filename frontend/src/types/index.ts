@@ -91,6 +91,13 @@ export interface BriefingSummary {
   focus?: TaskItem[];
 }
 
+/** The optional Gemini-written summary. `summary` is null when the local summary should stay. */
+export interface AiBriefingSummary {
+  summary: string | null;
+  source: "gemini" | "local";
+  fallback_reason?: "consent_required" | "not_available" | "provider_failed" | null;
+}
+
 export interface DailyBriefing {
   local_date: string;
   headline: string;

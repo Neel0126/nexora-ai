@@ -44,6 +44,7 @@ def next_event(events: list[CalendarEventSummary], zone: ZoneInfo, now: datetime
 def summarize(
     events: list[CalendarEventSummary], slots: list[FreeSlot], overdue: list[TaskRead],
     due_today: list[TaskRead], needs_date: list[TaskRead], has_calendar: bool, zone: ZoneInfo, now: datetime,
+    planned: list[TaskRead] | None = None,
 ) -> BriefingSummary:
     lines: list[str] = []
     upcoming = next_event(events, zone, now) if has_calendar else None
@@ -60,6 +61,10 @@ def summarize(
             lines.append(
                 f"Longest free time: {_clock(best.start_iso, zone)}–{_clock(best.end_iso, zone)} ({_length(best.minutes)})."
             )
+    if planned:
+        shown = ", ".join(f"{task.title} at {_clock(task.scheduled_start or '', zone)}" for task in planned[:FOCUS_LIMIT])
+        more = len(planned) - FOCUS_LIMIT
+        lines.append(f"Planned today: {shown}" + (f" and {more} more." if more > 0 else "."))
     focus = [*overdue, *due_today][:FOCUS_LIMIT]
     if focus:
         marks = {task.id: "overdue" for task in overdue}

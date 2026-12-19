@@ -1,4 +1,4 @@
-import type { AccountSummary, CalendarEventSummary, CalendarStatus, CalendarWriteStatus, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
+import type { AccountSummary, AiBriefingSummary, CalendarEventSummary, CalendarStatus, CalendarWriteStatus, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
 
 const API_BASE = "/api/v1";
 
@@ -166,6 +166,13 @@ export const apiClient = {
     const zone = browserTimeZone();
     return request<DailyBriefing>("/briefing/today?local_date=" + encodeURIComponent(localDate)
       + (zone ? "&time_zone=" + encodeURIComponent(zone) : ""), { signal });
+  },
+  /** Asks Gemini to write today's summary. Sends titles and times only, and only with the person's consent. */
+  getBriefingAiSummary(localDate: string, consent: boolean, signal?: AbortSignal) {
+    const zone = browserTimeZone();
+    return request<AiBriefingSummary>("/briefing/ai-summary?local_date=" + encodeURIComponent(localDate)
+      + (zone ? "&time_zone=" + encodeURIComponent(zone) : ""),
+    { signal, method: "POST", body: JSON.stringify({ external_processing_consent: consent === true }) });
   },
   /** Sets the task's time block. Nothing is sent to Google. */
   setTaskSchedule(id: string, start: string, end: string) {

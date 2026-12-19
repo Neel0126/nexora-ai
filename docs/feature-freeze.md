@@ -27,7 +27,7 @@ From the commit tagged `feature-freeze`, no new features are added. Only bug fix
 
 | Limit | Plan |
 | --- | --- |
-| Sessions and Gmail/Calendar tokens are in memory, so everyone signs in and reconnects after a server restart | Move to MongoDB before the pilot (deployment work, not a feature) |
+| Sessions and tokens survive a restart only with MongoDB, and tokens only with the same `TOKEN_ENCRYPTION_KEY`. In memory mode everyone signs in again | Done for MongoDB (see week-8.md) |
 | Local rules suggest a task for some notification emails (for example "Review … Privacy Policy") | Count it in the evaluation mistake table |
 | Working hours for free time are fixed at 09:00–18:00, minimum gap 30 minutes | Accept |
 | Only the primary calendar is read | Accept |

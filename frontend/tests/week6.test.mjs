@@ -63,3 +63,15 @@ test("the briefing shows the server's summary lines and falls back to the headli
   assert.deepEqual(summaryLines({ headline: "x", summary: { lines: [] } }), ["x"]);
   assert.deepEqual(summaryLines({ headline: "" }), []);
 });
+
+test("a database outage and a Calendar outage are explained in plain words", async () => {
+  const reply = (status, detail) => async () => new Response(JSON.stringify({ detail }), { status });
+  globalThis.fetch = reply(503, "storage_unavailable");
+  await assert.rejects(apiClient.listTasks(), /could not be saved or loaded.*Nothing was lost/);
+  globalThis.fetch = reply(502, "calendar_unavailable");
+  await assert.rejects(apiClient.listTasks(), /Calendar is unavailable/);
+  globalThis.fetch = reply(502, "gmail_unavailable");
+  await assert.rejects(apiClient.listTasks(), /Gmail is unavailable/);
+  globalThis.fetch = reply(503, "Email review unavailable");
+  await assert.rejects(apiClient.listTasks(), /local API is unavailable/);
+});

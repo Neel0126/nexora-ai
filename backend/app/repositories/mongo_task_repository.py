@@ -63,6 +63,10 @@ class MongoTaskRepository:
         self._tasks: Collection = self._client[database][collection]
         self._collection_name = collection
 
+    @property
+    def database(self):
+        return self._client[self._database_name]
+
     def ping(self) -> None:
         self._client.admin.command("ping")
 

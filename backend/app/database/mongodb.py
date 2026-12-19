@@ -8,6 +8,7 @@ development an unreachable database stops the app instead of silently losing dat
 import logging
 
 from app.core.config import Settings
+from app.database.state_store import MongoStateStore
 from app.repositories.mongo_task_repository import MongoTaskRepository
 from app.repositories.task_repository import InMemoryTaskRepository, TaskRepository
 
@@ -31,3 +32,14 @@ def build_task_repository(settings: Settings) -> tuple[TaskRepository, dict[str,
                     type(exc).__name__)
         return InMemoryTaskRepository(), {**memory, "driver": "in-memory-fallback",
                                            "warning": "MongoDB unavailable; tasks are lost on restart"}
+
+
+def build_state_store(repository: TaskRepository) -> MongoStateStore | None:
+    """Sessions and tokens persist only when tasks are really in MongoDB. Otherwise everything is memory."""
+    if not isinstance(repository, MongoTaskRepository):
+        return None
+    try:
+        return MongoStateStore.from_database(repository.database)
+    except Exception as exc:
+        log.warning("Could not prepare session storage (%s). Sessions stay in memory.", type(exc).__name__)
+        return None

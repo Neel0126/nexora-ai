@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 from cryptography.fernet import Fernet
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -14,7 +15,7 @@ from app.core.config import Settings
 from app.core.dependencies import get_current_user
 from app.core.sessions import SessionStore
 from app.core.token_store import TokenStore
-from app.database.mongodb import build_task_repository
+from app.database.mongodb import build_state_store, build_task_repository
 from app.integrations.fake_inbox import FakeInbox
 from app.integrations.google_auth import GoogleOAuthClient
 from app.schemas.email import Review
@@ -33,11 +34,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = settings
     application.state.tasks, application.state.storage = build_task_repository(settings)
-    application.state.sessions = SessionStore(settings.session_ttl_hours)
+    state_store = build_state_store(application.state.tasks)
+    application.state.sessions = SessionStore(settings.session_ttl_hours, state_store)
     application.state.google_oauth = GoogleOAuthClient()
     application.state.inbox = FakeInbox()
     key = settings.token_encryption_key or (Fernet.generate_key().decode() if settings.is_development else "")
-    application.state.tokens = TokenStore(key)
+    # Tokens are saved only with a configured key. A key made up at start could not decrypt them later.
+    application.state.tokens = TokenStore(key, state_store if settings.token_encryption_key else None)
     application.state.gmail_transport = None  # tests inject an httpx transport
     application.state.calendar_transport = None
 
@@ -60,6 +63,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else:
             try:
                 response = await call_next(request)
+            except PyMongoError:
+                # The database went away. Say so plainly, without driver text, so the UI can offer a retry.
+                response = JSONResponse({"detail": "storage_unavailable"}, status_code=503)
             except Exception:
                 # Do not forward exceptions containing untrusted email or provider text.
                 response = JSONResponse({"detail": "Request failed"}, status_code=500)
@@ -82,7 +88,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @application.get("/health", tags=["health"])
     def health() -> dict[str, object]:
-        return {"status": "ok", "version": settings.app_version, "database": application.state.storage}
+        database = dict(application.state.storage)
+        ping = getattr(application.state.tasks, "ping", None)
+        if ping is not None:
+            try:
+                ping()
+                database["reachable"] = True
+            except Exception:
+                database["reachable"] = False
+        # The server is up either way. A dead database is reported here and as 503 on data requests.
+        return {"status": "ok" if database.get("reachable", True) else "degraded",
+                "version": settings.app_version, "database": database}
 
     return application
 

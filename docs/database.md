@@ -67,3 +67,7 @@ The API sets the owner, UUID and UTC creation time. New tasks start incomplete. 
 - The first successful insert wins for a key. A replay returns the current task, including subsequent edits. Identifiers are not secrets, authentication or proof of approval.
 
 When MongoDB is introduced, match every operation on the verified owner, use an atomic upsert with the compound unique index and read back the owned record on a duplicate-key race. Apply updates only to writable fields. Preserve UUIDs and timezone-aware UTC timestamps. Test duplicate races against the real engine before replacing the in-memory repository. This design has not been executed against MongoDB.
+
+## Sessions and tokens
+
+With MongoDB as the storage, two more collections are used: `sessions` (a SHA-256 of the session ID, the user, an expiry with a TTL index) and `provider_tokens` (the encrypted Gmail and Calendar refresh tokens). See `docs/week-8.md`.

@@ -51,7 +51,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const detail = await response.json().then(body => body?.detail, () => null);
     if (detail === "gmail_reconnect_required") throw new GmailReconnectError();
   }
-  if (response.status === 502) throw new Error("Gmail is unavailable right now. Try again in a moment.");
+  if (response.status === 502) {
+    const detail = await response.json().then(body => body?.detail, () => null);
+    throw new Error(detail === "calendar_unavailable"
+      ? "Calendar is unavailable right now. Try again in a moment."
+      : "Gmail is unavailable right now. Try again in a moment.");
+  }
+  if (response.status === 503) {
+    const detail = await response.json().then(body => body?.detail, () => null);
+    if (detail === "storage_unavailable") {
+      throw new Error("Your tasks could not be saved or loaded right now. Nothing was lost. Try again in a moment.");
+    }
+  }
   if (response.status === 422) throw new Error("Check the input and try again.");
   if (!response.ok) throw new Error("The local API is unavailable. Try again.");
   if (response.status === 204) return undefined as T;

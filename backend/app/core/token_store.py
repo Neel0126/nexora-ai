@@ -8,6 +8,7 @@ memory until the MongoDB week, so a restart disconnects everyone.
 
 from dataclasses import dataclass
 import json
+import logging
 from threading import Lock
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -19,8 +20,11 @@ class StoredToken:
     scope: str
 
 
+log = logging.getLogger("nexora.tokens")
+
+
 class TokenStore:
-    def __init__(self, key: str | None) -> None:
+    def __init__(self, key: str | None, backend=None) -> None:
         self._fernet: Fernet | None = None
         if key:
             try:
@@ -28,6 +32,8 @@ class TokenStore:
             except Exception:
                 self._fernet = None  # an invalid key fails closed: Gmail stays unavailable
         self._records: dict[str, bytes] = {}
+        self._absent: set[str] = set()  # slots known to be empty, so a user with no token costs no query
+        self._backend = backend
         self._lock = Lock()
 
     @property
@@ -43,12 +49,37 @@ class TokenStore:
         if self._fernet is None:
             raise RuntimeError("Token encryption is not configured")
         payload = json.dumps({"user": user_id, "service": service, "refresh_token": refresh_token, "scope": scope})
+        slot = self._slot(user_id, service)
+        blob = self._fernet.encrypt(payload.encode("utf-8"))
         with self._lock:
-            self._records[self._slot(user_id, service)] = self._fernet.encrypt(payload.encode("utf-8"))
+            self._records[slot] = blob
+            self._absent.discard(slot)
+        if self._backend is not None:
+            try:
+                self._backend.save_token(slot, blob)
+            except Exception as exc:
+                log.warning("Token storage failed (%s). It will not survive a restart.", type(exc).__name__)
+
+    def _blob(self, slot: str) -> bytes | None:
+        with self._lock:
+            blob = self._records.get(slot)
+            known_absent = slot in self._absent
+        if blob is not None or self._backend is None or known_absent:
+            return blob
+        try:
+            blob = self._backend.load_token(slot)
+        except Exception as exc:
+            log.warning("Token storage failed (%s). Treating it as not connected.", type(exc).__name__)
+            return None  # not remembered as absent: the next call tries again
+        with self._lock:
+            if blob is None:
+                self._absent.add(slot)
+            else:
+                self._records[slot] = blob
+        return blob
 
     def get(self, user_id: str, service: str = "gmail") -> StoredToken | None:
-        with self._lock:
-            blob = self._records.get(self._slot(user_id, service))
+        blob = self._blob(self._slot(user_id, service))
         if blob is None or self._fernet is None:
             return None
         try:
@@ -61,9 +92,15 @@ class TokenStore:
             return None
 
     def has(self, user_id: str, service: str = "gmail") -> bool:
-        with self._lock:
-            return self._slot(user_id, service) in self._records
+        return self._blob(self._slot(user_id, service)) is not None
 
     def delete(self, user_id: str, service: str = "gmail") -> None:
+        slot = self._slot(user_id, service)
         with self._lock:
-            self._records.pop(self._slot(user_id, service), None)
+            self._records.pop(slot, None)
+            self._absent.add(slot)  # even if storage fails below, this run treats it as removed
+        if self._backend is not None:
+            try:
+                self._backend.delete_token(slot)
+            except Exception as exc:
+                log.warning("Token storage failed (%s). Removal may not have been saved.", type(exc).__name__)

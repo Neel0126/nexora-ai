@@ -1,4 +1,5 @@
 import { Check, LoaderCircle, LogIn } from "lucide-react";
+import { ButtonLink, Button } from "../components/ui";
 import { useAuth } from "../store/authStore";
 
 const PROMISES = [
@@ -23,10 +24,10 @@ export function SignInPage() {
         <p className="text-muted flex items-center gap-2"><LoaderCircle className="animate-spin" size={18} /> Checking your session…</p>
       )}
       {error && <p role="alert" className="text-red-700 text-sm max-w-md">{error}</p>}
-      {phase === "error" && <button className="primary px-6" onClick={retry}>Try again</button>}
+      {phase === "error" && <Button variant="primary" size="lg" onClick={retry}>Try again</Button>}
       {phase === "signed-out" && status?.mode === "google" && (
         <>
-          <a className="primary px-6" href="/api/v1/auth/google/login"><LogIn size={18} /> Continue with Google</a>
+          <ButtonLink variant="primary" size="lg" icon={<LogIn />} href="/api/v1/auth/google/login">Continue with Google</ButtonLink>
           <p className="text-[13px] text-muted max-w-md">
             Test build: only approved test accounts can sign in. If Google says “Access blocked”, ask the developer to add your account as a test user.
           </p>
@@ -37,7 +38,7 @@ export function SignInPage() {
           <p className="text-sm text-muted">Development build. Pick a synthetic test user.</p>
           <div className="flex flex-wrap gap-3">
             {status.dev_test_users.map(email => (
-              <button key={email} className="primary px-5" onClick={() => void signInDev(email)}>{email}</button>
+              <Button key={email} variant="primary" size="lg" onClick={() => void signInDev(email)}>{email}</Button>
             ))}
           </div>
         </>
@@ -52,7 +53,7 @@ export function SignInPage() {
           <img src="/nexora.svg" width="30" height="30" alt="" /> Nexora
         </div>
         {phase === "signed-out" && status?.mode === "google" && (
-          <a className="text-sm font-medium text-ink hover:text-accent" href="/api/v1/auth/google/login">Sign in</a>
+          <ButtonLink variant="quiet" size="sm" href="/api/v1/auth/google/login">Sign in</ButtonLink>
         )}
       </header>
 

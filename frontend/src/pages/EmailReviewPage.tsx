@@ -1,3 +1,4 @@
+import { Button } from "../components/ui";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, FileText, ListChecks, LoaderCircle, LockKeyhole, Mail, Sparkles, Trash2 } from "lucide-react";
 import { SuggestionList } from "../components/SuggestionList";
@@ -146,22 +147,20 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }:
               <span id="body-length" className={tooLong ? "text-red-700" : ""}>
                 {count.toLocaleString("en-US")} {tooLong ? "/ 20,000 characters" : "characters"}
               </span>
-              {review?.summary && <button className="link ml-auto mr-4" popoverTarget="summary">Summary</button>}
-              <button disabled={!body || saving} className="flex items-center gap-1.5 hover:text-red-600"
-                onClick={() => { edit(""); editor.current?.focus(); }}>
-                <Trash2 size={14}/> Clear
-              </button>
+              {review?.summary && <Button variant="ghost" size="sm" className="ml-auto" popoverTarget="summary">Summary</Button>}
+              <Button variant="ghost" size="sm" disabled={!body || saving} icon={<Trash2 />}
+                onClick={() => { edit(""); editor.current?.focus(); }}>Clear</Button>
             </div>
           </div>
           <div popover="auto" id="summary" className="popover-box">
             <h2 className="heading mb-2">Email summary</h2>
             <p className="break-words">{review?.summary}</p>
-            <button popoverTarget="summary" className="link mt-4">Close</button>
+            <Button variant="quiet" size="sm" className="mt-4" popoverTarget="summary">Close</Button>
           </div>
-          <button className="primary" disabled={loading || tooLong || saving || !body.trim()} onClick={submit}>
-            {loading ? <LoaderCircle className="animate-spin" /> : <Sparkles />}
+          <Button variant="primary" size="lg" block loading={loading} icon={<Sparkles />}
+            disabled={tooLong || saving || !body.trim()} onClick={submit}>
             {loading ? "Analyzing…" : "Analyze email"}
-          </button>
+          </Button>
         </section>
         <section ref={results} className="panel flex flex-col scroll-mt-4" aria-live="polite" aria-busy={loading}>
           {review?.suggestions.length === 100 &&

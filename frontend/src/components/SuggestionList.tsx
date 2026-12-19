@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { CalendarDays, Check, ChevronDown, ListChecks, LoaderCircle, Pencil, Plus, Undo2, X } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, ListChecks, Pencil, Plus, Undo2, X } from "lucide-react";
+import { Button, IconButton } from "./ui";
 import { applyEdit, confirmationKey, editProblem, saveSelected, selection, type Edit } from "../services/review";
 import { formatDueDate } from "../services/dates";
 import { apiClient } from "../services/api";
@@ -51,7 +52,7 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
           <X size={19} className="text-muted shrink-0" />
           <span className="task-title line-through text-muted grow">{item.title}</span>
           <span className="text-xs text-muted shrink-0">Rejected</span>
-          <button className="link flex items-center gap-1 shrink-0 whitespace-nowrap" onClick={onUndo} disabled={disabled}><Undo2 size={14} /> Undo</button>
+          <Button variant="ghost" size="sm" icon={<Undo2 />} onClick={onUndo} disabled={disabled}>Undo</Button>
         </div>
       </li>
     );
@@ -74,16 +75,15 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
         </label>
         {!saved && (
           <>
-            <button className="icon-button" aria-label={"Edit " + shown.title} aria-pressed={editing}
-              disabled={disabled} onClick={() => setEditing(!editing)}><Pencil size={16} /></button>
-            <button className="icon-button" aria-label={"Reject " + shown.title}
-              disabled={disabled} onClick={onReject}><X size={18} /></button>
+            <IconButton label={"Edit " + shown.title} aria-pressed={editing}
+              disabled={disabled} onClick={() => setEditing(!editing)}><Pencil size={16} /></IconButton>
+            <IconButton label={"Reject " + shown.title} danger
+              disabled={disabled} onClick={onReject}><X size={18} /></IconButton>
           </>
         )}
-        <button className="icon-button" aria-expanded={expanded} aria-label={"Source for " + shown.title}
-          onClick={() => setExpanded(!expanded)}>
+        <IconButton label={"Source for " + shown.title} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           <ChevronDown size={18} className={expanded ? "rotate-180" : ""} />
-        </button>
+        </IconButton>
       </div>
       {editing && !saved && (
         <div className="ml-8 mt-3 flex flex-col gap-2">
@@ -100,7 +100,7 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
               disabled={disabled} onChange={event => onEdit({ ...draft, deadline: event.target.value })} />
           </label>
           {problem && <p role="alert" className="text-xs text-red-700">{problem}</p>}
-          <button className="link self-start" onClick={() => setEditing(false)} disabled={!!problem}>Done</button>
+          <Button variant="quiet" size="sm" className="self-start" onClick={() => setEditing(false)} disabled={!!problem}>Done</Button>
         </div>
       )}
       {expanded && <blockquote className="ml-8 mt-3 text-sm text-muted">“{item.source_sentence}”</blockquote>}
@@ -150,10 +150,10 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
         <h2 className="heading"><span className="tile"><ListChecks /></span>Suggested tasks
           <span className="count">{suggestions.length}</span>
         </h2>
-        {open.length > 0 && <button className="link" disabled={saving}
+        {open.length > 0 && <Button variant="ghost" size="sm" disabled={saving}
           onClick={() => setExcluded(all ? open.map(confirmationKey) : [])}>
           {all ? "Deselect all" : "Select all"}
-        </button>}
+        </Button>}
       </div>
       <ul className="suggestions" aria-label="Suggested tasks">
         {suggestions.map(item => {
@@ -169,18 +169,18 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
       </ul>
       {error && <p role="alert" className="text-sm text-red-700 mb-3">{error}</p>}
       {invalid && <p role="alert" className="text-sm text-red-700 mb-3">Fix the edited task before adding.</p>}
-      {added > 0 && available.length > 0 && <button className="link mb-3 self-start" onClick={onViewTasks} disabled={saving}>
-        {added} added · View my tasks →
-      </button>}
+      {added > 0 && available.length > 0 && <Button variant="text" className="mb-3 self-start" onClick={onViewTasks} disabled={saving}>
+        {added} added. View my tasks
+      </Button>}
       {available.length > 0 ?
-        <button className="primary secondary" disabled={saving || reviewing || !selected.length || invalid} onClick={confirm}>
-          {saving ? <LoaderCircle className="animate-spin" /> : <Plus />}
+        <Button variant="primary" size="lg" block loading={saving} icon={<Plus />}
+          disabled={reviewing || !selected.length || invalid} onClick={confirm}>
           {saving ? "Adding…" : "Add to my tasks (" + selected.length + ")"}
-        </button> :
-        <button className="primary secondary" onClick={event => {
+        </Button> :
+        <Button variant="secondary" size="lg" block icon={<Check />} onClick={event => {
           // A fast response can change the action between the clicks of a double-click.
           if (event.detail < 2) onViewTasks();
-        }}><Check /> Added · View my tasks</button>}
+        }}>Added. View my tasks</Button>}
     </>
   );
 }

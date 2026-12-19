@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronDown, ExternalLink, LoaderCircle, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import { Button, IconButton } from "./ui";
 import { Deadline } from "./SuggestionList";
 import { apiClient } from "../services/api";
 import { editProblem, type Edit } from "../services/review";
@@ -72,21 +73,21 @@ export function TaskRow({ task, busy, onToggle, onSaved, onDeleted, onOpenMessag
             <Deadline text={task.deadline_text} date={task.due_date} />
           </span>
         </label>
-        <button className="icon-button" aria-label={"Edit " + task.title} disabled={disabled} onClick={startEdit}><Pencil size={16} /></button>
-        <button className="icon-button" aria-label={"Delete " + task.title} disabled={disabled} onClick={() => { setError(null); setMode("delete"); }}><Trash2 size={16} /></button>
+        <IconButton label={"Edit " + task.title} disabled={disabled} onClick={startEdit}><Pencil size={16} /></IconButton>
+        <IconButton label={"Delete " + task.title} danger disabled={disabled} onClick={() => { setError(null); setMode("delete"); }}><Trash2 size={16} /></IconButton>
         {task.source_sentence && (
-          <button className="icon-button" aria-expanded={source} aria-label={"Source for " + task.title} onClick={() => setSource(!source)}>
+          <IconButton label={"Source for " + task.title} aria-expanded={source} onClick={() => setSource(!source)}>
             <ChevronDown size={18} className={source ? "rotate-180" : ""} />
-          </button>
+          </IconButton>
         )}
       </div>
       {source && task.source_sentence && (
         <div className="ml-8 mt-3 text-sm text-muted">
           <blockquote>“{task.source_sentence}”</blockquote>
           {task.source_type === "email" && task.source_message_id && onOpenMessage && (
-            <button className="link mt-2 flex items-center gap-1" onClick={() => onOpenMessage(task.source_message_id!)}>
-              <ExternalLink size={13} /> Open the message
-            </button>
+            <Button variant="text" className="mt-2" icon={<ExternalLink />} onClick={() => onOpenMessage(task.source_message_id!)}>
+              Open the message
+            </Button>
           )}
         </div>
       )}
@@ -105,21 +106,17 @@ export function TaskRow({ task, busy, onToggle, onSaved, onDeleted, onOpenMessag
               onChange={event => setDraft({ ...draft, deadline: event.target.value })} />
           </label>
           {problem && <p role="alert" className="text-xs text-red-700">{problem}</p>}
-          <div className="flex gap-4">
-            <button className="link flex items-center gap-1" disabled={!!problem || working} onClick={() => void save()}>
-              {working && <LoaderCircle className="animate-spin" size={13} />} Save
-            </button>
-            <button className="link" disabled={working} onClick={() => setMode("view")}>Cancel</button>
+          <div className="flex gap-2">
+            <Button variant="primary" size="sm" loading={working} disabled={!!problem} onClick={() => void save()}>Save</Button>
+            <Button variant="ghost" size="sm" disabled={working} onClick={() => setMode("view")}>Cancel</Button>
           </div>
         </div>
       )}
       {mode === "delete" && (
         <div className="ml-8 mt-3 flex flex-wrap items-center gap-4 text-sm" role="alertdialog" aria-label={"Delete " + task.title}>
           <span>Delete this task? This cannot be undone.</span>
-          <button className="link text-red-700 flex items-center gap-1" disabled={working} onClick={() => void remove()}>
-            {working && <LoaderCircle className="animate-spin" size={13} />} Delete
-          </button>
-          <button className="link" disabled={working} onClick={() => setMode("view")}>Keep it</button>
+          <Button variant="danger" solid size="sm" loading={working} onClick={() => void remove()}>Delete</Button>
+          <Button variant="ghost" size="sm" disabled={working} onClick={() => setMode("view")}>Keep it</Button>
         </div>
       )}
       {error && <p role="alert" className="ml-8 mt-2 text-xs text-red-700">{error}</p>}

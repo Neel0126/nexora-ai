@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { CalendarDays, LoaderCircle, Unplug } from "lucide-react";
+import { CalendarDays, Unplug } from "lucide-react";
+import { Button, ButtonLink } from "./ui";
 import { apiClient } from "../services/api";
 import { useAuth } from "../store/authStore";
 import type { CalendarStatus } from "../types";
@@ -49,16 +50,15 @@ export function CalendarPanel({ onChange }: { onChange?: () => void }) {
       {google && calendar.available && calendar.connected && (
         <>
           <p className="text-sm">Calendar connected (read-only). Nexora never creates, changes or deletes events.</p>
-          <button className="ml-auto flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-red-600"
-            disabled={busy} onClick={() => void disconnect()}>
-            {busy ? <LoaderCircle className="animate-spin" size={15} /> : <Unplug size={15} />} Disconnect
-          </button>
+          <Button variant="quiet" size="sm" className="ml-auto" loading={busy} icon={<Unplug />} onClick={() => void disconnect()}>
+            Disconnect
+          </Button>
         </>
       )}
       {google && calendar.available && !calendar.connected && (
         <>
           <p className="text-sm text-muted">Show today's events and free time. Read-only access to your primary calendar. Event titles are only displayed, never acted on.</p>
-          <a className="primary ml-auto" href="/api/v1/auth/calendar/connect">Connect Calendar</a>
+          <ButtonLink variant="primary" size="sm" className="ml-auto" href="/api/v1/auth/calendar/connect">Connect Calendar</ButtonLink>
         </>
       )}
       {notice && <p role="status" className="basis-full text-sm text-muted">{notice}</p>}

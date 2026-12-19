@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { LoaderCircle, Mail, Unplug } from "lucide-react";
+import { Mail, Unplug } from "lucide-react";
+import { Button, ButtonLink } from "./ui";
 import { apiClient } from "../services/api";
 import { useAuth } from "../store/authStore";
 import type { GmailStatus } from "../types";
@@ -46,10 +47,9 @@ export function GmailPanel({ needsReconnect, onChange }: { needsReconnect: boole
       {gmail.available && gmail.connected && !needsReconnect && (
         <>
           <p className="text-sm">Gmail connected (read-only). Nexora never sends, changes or deletes mail.</p>
-          <button className="ml-auto flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-red-600"
-            disabled={busy} onClick={() => void disconnect()}>
-            {busy ? <LoaderCircle className="animate-spin" size={15} /> : <Unplug size={15} />} Disconnect
-          </button>
+          <Button variant="quiet" size="sm" className="ml-auto" loading={busy} icon={<Unplug />} onClick={() => void disconnect()}>
+            Disconnect
+          </Button>
         </>
       )}
       {gmail.available && (!gmail.connected || needsReconnect) && (
@@ -57,7 +57,7 @@ export function GmailPanel({ needsReconnect, onChange }: { needsReconnect: boole
           <p className="text-sm text-muted">
             {needsReconnect ? "Gmail permission expired." : "Sample messages are shown until you connect Gmail."} Read-only access to the messages you choose.
           </p>
-          <a className="primary ml-auto" href="/api/v1/auth/gmail/connect">{connectLabel}</a>
+          <ButtonLink variant="primary" size="sm" className="ml-auto" href="/api/v1/auth/gmail/connect">{connectLabel}</ButtonLink>
         </>
       )}
       {notice && <p role="status" className="basis-full text-sm text-muted">{notice}</p>}

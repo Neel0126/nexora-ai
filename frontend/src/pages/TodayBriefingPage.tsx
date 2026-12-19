@@ -1,3 +1,4 @@
+import { Button } from "../components/ui";
 import { useEffect, useState } from "react";
 import { ListChecks, Mail } from "lucide-react";
 import { TaskRow } from "../components/TaskRow";
@@ -48,12 +49,12 @@ export function TodayBriefingPage({ onReview, onOpenMessage }: { onReview: () =>
           <h2 className="heading"><span className="tile"><ListChecks /></span>
             Tasks <span className="count">{tasks.length}</span>
           </h2>
-          <button className="link flex items-center gap-2" onClick={onReview}><Mail size={16} /> Review email</button>
+          <Button variant="quiet" size="sm" icon={<Mail />} onClick={onReview}>Review email</Button>
         </div>
-        {error && <p role="alert" className="text-red-700">Couldn’t sync tasks. Check the local API. <button className="link" onClick={() => setAttempt(a => a + 1)}>Retry</button></p>}
+        {error && <p role="alert" className="text-red-700">Couldn’t sync tasks. Check the local API. <Button variant="text" onClick={() => setAttempt(a => a + 1)}>Retry</Button></p>}
         {!loading && !tasks.length && !error && (
           <div className="empty"><ListChecks/><h3>No tasks yet</h3>
-            <button className="link" onClick={onReview}>Review an email to add tasks</button>
+            <Button variant="primary" size="sm" icon={<Mail />} onClick={onReview}>Review an email to add tasks</Button>
           </div>
         )}
         {loading && <p role="status" className="text-muted">Loading tasks…</p>}

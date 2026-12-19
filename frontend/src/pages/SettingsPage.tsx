@@ -1,5 +1,6 @@
+import { Button } from "../components/ui";
 import { useEffect, useState } from "react";
-import { LoaderCircle, ShieldCheck, Trash2 } from "lucide-react";
+import { ShieldCheck, Trash2 } from "lucide-react";
 import { CalendarPanel } from "../components/CalendarPanel";
 import { GmailPanel } from "../components/GmailPanel";
 import { apiClient } from "../services/api";
@@ -62,7 +63,7 @@ export function SettingsPage() {
             : " Calendar was not connected."}
           {" "}All sessions were ended.
         </p>
-        <button className="link mt-4" onClick={() => window.location.reload()}>Continue</button>
+        <Button variant="primary" className="mt-4" onClick={() => window.location.reload()}>Continue</Button>
       </section>
     );
   }
@@ -102,16 +103,14 @@ export function SettingsPage() {
           their access at Google, and signs you out everywhere. Email text is never stored, only the tasks you added.
           This cannot be undone.
         </p>
-        {loadError && <p role="alert" className="mt-2 text-sm text-red-700">Could not load your account details. <button className="link" onClick={() => setVersion(n => n + 1)}>Retry</button></p>}
+        {loadError && <p role="alert" className="mt-2 text-sm text-red-700">Could not load your account details. <Button variant="text" onClick={() => setVersion(n => n + 1)}>Retry</Button></p>}
         {!confirming ? (
-          <button className="link text-red-700 mt-4" onClick={() => { setDeleteError(null); setConfirming(true); }}>Delete my data…</button>
+          <Button variant="danger" className="mt-4" icon={<Trash2 />} onClick={() => { setDeleteError(null); setConfirming(true); }}>Delete my data…</Button>
         ) : (
           <div role="alertdialog" aria-label="Confirm deleting your data" className="mt-4 flex flex-wrap items-center gap-4 text-sm">
             <span className="font-medium">Delete everything Nexora holds for {user?.email || "this account"}?</span>
-            <button className="link text-red-700 flex items-center gap-1" disabled={deleting} onClick={() => void deleteData()}>
-              {deleting && <LoaderCircle className="animate-spin" size={13} />} Yes, delete it all
-            </button>
-            <button className="link" disabled={deleting} onClick={() => setConfirming(false)}>Cancel</button>
+            <Button variant="danger" solid loading={deleting} onClick={() => void deleteData()}>Yes, delete it all</Button>
+            <Button variant="ghost" disabled={deleting} onClick={() => setConfirming(false)}>Cancel</Button>
           </div>
         )}
         {deleteError && <p role="alert" className="mt-2 text-sm text-red-700">{deleteError}</p>}

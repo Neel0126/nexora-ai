@@ -1,3 +1,4 @@
+import { Button } from "../components/ui";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, Clock, Newspaper, Sun } from "lucide-react";
 import { TaskRow } from "../components/TaskRow";
@@ -60,21 +61,21 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
     <>
       <div className="intro">
         <div>
-          <h1>Today</h1>
+          <h1>Daily briefing</h1>
           <p>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}.</p>
         </div>
       </div>
-      {error && <p role="alert" className="text-red-700 mb-3">Couldn’t load today’s view. <button className="link" onClick={() => setAttempt(a => a + 1)}>Retry</button></p>}
+      {error && <p role="alert" className="text-red-700 mb-3">Couldn’t load today’s view. <Button variant="text" onClick={() => setAttempt(a => a + 1)}>Retry</Button></p>}
       {!briefing && !error && <p role="status" className="text-muted">Loading today…</p>}
       {briefing && groups && (
         <div className="grid gap-6">
           {notice && (
             <p role="status" className="text-sm text-muted">
-              {notice.text} {notice.action && <button className="link" onClick={onSettings}>{notice.action === "reconnect" ? "Reconnect in Settings" : "Open Settings"}</button>}
+              {notice.text} {notice.action && <Button variant="text" onClick={onSettings}>{notice.action === "reconnect" ? "Reconnect in Settings" : "Open Settings"}</Button>}
             </p>
           )}
           <section className="panel" aria-label="Daily briefing">
-            <h2 className="heading"><span className="tile"><Newspaper /></span>Your briefing</h2>
+            <h2 className="heading"><span className="tile"><Newspaper /></span>At a glance</h2>
             <ul className="grid gap-1.5 mt-3 text-sm">
               {summaryLines(briefing).map((line, index) => <li key={index}>{line}</li>)}
             </ul>

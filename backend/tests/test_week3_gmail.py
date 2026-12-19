@@ -122,10 +122,13 @@ class GmailFlowTests(unittest.TestCase):
         self.sign_in()
 
     def sign_in(self):
+        keep = self.google.scope, self.google.refresh
+        self.google.scope, self.google.refresh = "openid email profile", None  # this helper models a sign-in that keeps no access
         r = self.client.get(BASE + "/auth/google/login")
         q = parse_qs(urlparse(r.headers["location"]).query)
         self.google.nonce = self.app.state.sessions._pending[q["state"][0]].nonce
         self.client.get(BASE + "/auth/google/callback", params={"code": "ok", "state": q["state"][0]})
+        self.google.scope, self.google.refresh = keep
 
     def connect(self):
         r = self.client.get(BASE + "/auth/gmail/connect")
@@ -214,7 +217,7 @@ class GmailFlowTests(unittest.TestCase):
     def test_disconnect_revokes_and_later_fetches_fail_safely(self):
         self.connect()
         r = self.client.post(BASE + "/auth/gmail/disconnect")
-        self.assertEqual(r.json(), {"connected": False, "revoked": True})
+        self.assertEqual(r.json(), {"connected": False, "revoked": True, "shared": False})
         self.assertEqual(self.google.revoked, [REFRESH])
         self.assertIsNone(self.app.state.tokens.get("google:g-1"))
         calls = len(self.gmail.calls)
@@ -226,7 +229,7 @@ class GmailFlowTests(unittest.TestCase):
         self.connect()
         self.google.revoke_ok = False
         r = self.client.post(BASE + "/auth/gmail/disconnect").json()
-        self.assertEqual(r, {"connected": False, "revoked": False})
+        self.assertEqual(r, {"connected": False, "revoked": False, "shared": False})
         self.assertFalse(self.client.get(BASE + "/auth/gmail/status").json()["connected"])
 
     def test_expired_permission_asks_to_reconnect(self):
@@ -254,6 +257,7 @@ class GmailFlowTests(unittest.TestCase):
         self.connect()
         other = TestClient(self.app, follow_redirects=False)
         self.google.sub = "g-2"
+        self.google.scope, self.google.refresh = "openid email profile", None  # the second person ticks nothing
         r = other.get(BASE + "/auth/google/login")
         q = parse_qs(urlparse(r.headers["location"]).query)
         self.google.nonce = self.app.state.sessions._pending[q["state"][0]].nonce

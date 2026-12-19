@@ -27,7 +27,7 @@ from app.core.dependencies import (
 from app.core.sessions import OAUTH_STATE_COOKIE, PENDING_LOGIN_MINUTES, SESSION_COOKIE, SessionStore
 from app.core.token_store import TokenStore
 from app.integrations.google_auth import (
-    CALENDAR_SCOPE, GMAIL_SCOPE, SIGN_IN_SCOPES, GoogleAuthError, build_authorization_url, get_oauth_configuration_status,
+    CALENDAR_SCOPE, GMAIL_SCOPE, SIGN_IN_ACCESS_SCOPES, SIGN_IN_SCOPES, GoogleAuthError, build_authorization_url, get_oauth_configuration_status,
     identity_from_id_token,
 )
 from app.schemas.email import StrictInput
@@ -88,16 +88,23 @@ def current_session(identity: CurrentIdentity = Depends(get_current_identity)) -
 @router.get("/google/login")
 def google_login(
     settings: Settings = Depends(get_app_settings), sessions: SessionStore = Depends(get_session_store),
+    tokens: TokenStore = Depends(get_tokens),
 ):
     if settings.auth_mode != "google":
         raise HTTPException(404, "Not found")
     if not (settings.google_client_id and settings.google_client_secret):
         return _frontend(settings, "not_configured")
     pending = sessions.start_login()
-    response = RedirectResponse(
-        build_authorization_url(settings, pending.state, pending.code_verifier, pending.nonce),
-        status_code=303,
-    )
+    if tokens.available:
+        # One consent screen lists everything the app will use. The person can untick Gmail or Calendar.
+        url = build_authorization_url(
+            settings, pending.state, pending.code_verifier, pending.nonce, scopes=SIGN_IN_ACCESS_SCOPES,
+            extra={"access_type": "offline", "prompt": "select_account consent"},
+        )
+    else:
+        # No key to encrypt tokens with, so ask for identity only. Nothing could be kept safely.
+        url = build_authorization_url(settings, pending.state, pending.code_verifier, pending.nonce)
+    response = RedirectResponse(url, status_code=303)
     # Binds the callback to this browser and prevents login CSRF.
     response.set_cookie(
         OAUTH_STATE_COOKIE, pending.state, max_age=PENDING_LOGIN_MINUTES * 60,
@@ -132,14 +139,37 @@ def google_callback(
         return _finish_connect(pending.purpose, request, settings, sessions, pending.user_id, identity, tokens)
     if identity.email not in settings.allowed_test_users:
         return _frontend(settings, "not_allowed")
-    # Sign-in tokens are discarded. Gmail access is a separate, explicit step (/gmail/connect).
     session = sessions.create("google:" + identity.subject, identity.email, identity.name, "google")
+    _keep_granted_access(request.app.state.tokens, session.user_id, tokens)
     response = _frontend(settings)
     _set_session_cookie(response, session.id, settings)
     return response
 
 
 SERVICES = {"gmail": GMAIL_SCOPE, "calendar": CALENDAR_SCOPE}
+
+
+def _keep_granted_access(store: TokenStore, user_id: str, tokens: dict) -> None:
+    """Keep access only for what Google says was granted. Sign-in succeeds either way.
+
+    Google issues one refresh token for the whole grant, so it is stored once per service the
+    person kept. Disconnecting one service therefore leaves the other working (see _revoke_unless_shared).
+    """
+    refresh = tokens.get("refresh_token")
+    granted = str(tokens.get("scope", ""))
+    if not refresh or not store.available:
+        return
+    for service, scope in SERVICES.items():
+        if scope in granted.split():
+            store.save(user_id, str(refresh), granted, service)
+
+
+def shares_permission(tokens: TokenStore, user_id: str, service: str, stored) -> bool:
+    """True when the other service holds the same Google permission, so revoking it would end both."""
+    if stored is None:
+        return False
+    other = tokens.get(user_id, "calendar" if service == "gmail" else "gmail")
+    return other is not None and other.refresh_token == stored.refresh_token
 
 
 def _finish_connect(service, request, settings, sessions, expected_user, identity, tokens):
@@ -210,9 +240,10 @@ def gmail_disconnect(
 ) -> dict[str, object]:
     """Always removes the local token first, so access ends even if Google cannot be reached."""
     stored = tokens.get(identity.user_id)
+    shared = shares_permission(tokens, identity.user_id, "gmail", stored)
     tokens.delete(identity.user_id)
-    revoked = bool(stored) and request.app.state.google_oauth.revoke(stored.refresh_token)
-    return {"connected": False, "revoked": revoked}
+    revoked = bool(stored) and not shared and request.app.state.google_oauth.revoke(stored.refresh_token)
+    return {"connected": False, "revoked": revoked, "shared": shared}
 
 
 @router.get("/calendar/status")
@@ -264,9 +295,10 @@ def calendar_disconnect(
 ) -> dict[str, object]:
     """Removes the local token first, so access ends even if Google cannot be reached."""
     stored = tokens.get(identity.user_id, "calendar")
+    shared = shares_permission(tokens, identity.user_id, "calendar", stored)
     tokens.delete(identity.user_id, "calendar")
-    revoked = bool(stored) and request.app.state.google_oauth.revoke(stored.refresh_token)
-    return {"connected": False, "revoked": revoked}
+    revoked = bool(stored) and not shared and request.app.state.google_oauth.revoke(stored.refresh_token)
+    return {"connected": False, "revoked": revoked, "shared": shared}
 
 
 @router.post("/dev/login")

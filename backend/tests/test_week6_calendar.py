@@ -282,9 +282,12 @@ class CalendarConnectTests(unittest.TestCase):
     def sign_in(self, sub="g-1"):
         client = TestClient(self.app, follow_redirects=False)
         self.google.sub = sub
+        keep = self.google.scope, self.google.refresh
+        self.google.scope, self.google.refresh = "openid email profile", None  # this helper models a sign-in that keeps no access
         q = parse_qs(urlparse(client.get(BASE + "/auth/google/login").headers["location"]).query)
         self.google.nonce = self.app.state.sessions._pending[q["state"][0]].nonce
         client.get(BASE + "/auth/google/callback", params={"code": "ok", "state": q["state"][0]})
+        self.google.scope, self.google.refresh = keep
         return client
 
     def connect(self, client, scope=f"openid email {CALENDAR_SCOPE}", sub=None):
@@ -346,7 +349,7 @@ class CalendarConnectTests(unittest.TestCase):
         client = self.sign_in()
         self.app.state.tokens.save("google:g-1", "gmail-refresh", GMAIL_SCOPE)
         self.connect(client)
-        self.assertEqual(client.post(BASE + "/auth/calendar/disconnect").json(), {"connected": False, "revoked": True})
+        self.assertEqual(client.post(BASE + "/auth/calendar/disconnect").json(), {"connected": False, "revoked": True, "shared": False})
         self.assertEqual(self.google.revoked, [REFRESH])
         self.assertFalse(client.get(BASE + "/auth/calendar/status").json()["connected"])
         self.assertTrue(client.get(BASE + "/auth/gmail/status").json()["connected"])
@@ -356,7 +359,7 @@ class CalendarConnectTests(unittest.TestCase):
         client = self.sign_in()
         self.connect(client)
         self.google.revoke_ok = False
-        self.assertEqual(client.post(BASE + "/auth/calendar/disconnect").json(), {"connected": False, "revoked": False})
+        self.assertEqual(client.post(BASE + "/auth/calendar/disconnect").json(), {"connected": False, "revoked": False, "shared": False})
         self.assertFalse(self.app.state.tokens.has("google:g-1", "calendar"))
 
     def test_expired_permission_keeps_the_tasks_and_asks_to_reconnect(self):
@@ -385,6 +388,55 @@ class CalendarConnectTests(unittest.TestCase):
         self.assertEqual(sorted(self.google.revoked), sorted([REFRESH, "gmail-refresh"]))
         self.assertFalse(self.app.state.tokens.has("google:g-1", "calendar"))
         self.assertFalse(self.app.state.tokens.has("google:g-1", "gmail"))
+
+
+class SignInGrantTests(CalendarConnectTests):
+    """Gmail and Calendar are asked for at sign-in. Only what Google says was granted is kept."""
+
+    def sign_in_with(self, scope, refresh=REFRESH):
+        client = TestClient(self.app, follow_redirects=False)
+        self.google.scope, self.google.refresh = scope, refresh
+        q = parse_qs(urlparse(client.get(BASE + "/auth/google/login").headers["location"]).query)
+        self.google.nonce = self.app.state.sessions._pending[q["state"][0]].nonce
+        done = client.get(BASE + "/auth/google/callback", params={"code": "ok", "state": q["state"][0]})
+        self.assertNotIn("auth_error", done.headers["location"])
+        return client
+
+    def test_ticking_both_connects_both(self):
+        client = self.sign_in_with(f"openid email profile {GMAIL_SCOPE} {CALENDAR_SCOPE}")
+        self.assertTrue(client.get(BASE + "/auth/gmail/status").json()["connected"])
+        self.assertTrue(client.get(BASE + "/auth/calendar/status").json()["connected"])
+
+    def test_unticking_calendar_keeps_only_gmail(self):
+        client = self.sign_in_with(f"openid email profile {GMAIL_SCOPE}")
+        self.assertTrue(client.get(BASE + "/auth/gmail/status").json()["connected"])
+        self.assertFalse(client.get(BASE + "/auth/calendar/status").json()["connected"])
+
+    def test_unticking_both_still_signs_in_with_nothing_connected(self):
+        client = self.sign_in_with("openid email profile", refresh=None)
+        self.assertEqual(client.get(BASE + "/auth/session").status_code, 200)
+        self.assertFalse(client.get(BASE + "/auth/gmail/status").json()["connected"])
+        self.assertFalse(client.get(BASE + "/auth/calendar/status").json()["connected"])
+
+    def test_disconnecting_one_keeps_the_other_and_does_not_revoke_the_shared_permission(self):
+        client = self.sign_in_with(f"openid email profile {GMAIL_SCOPE} {CALENDAR_SCOPE}")
+        r = client.post(BASE + "/auth/calendar/disconnect").json()
+        self.assertEqual((r["revoked"], r["shared"]), (False, True))
+        self.assertEqual(self.google.revoked, [])
+        self.assertTrue(client.get(BASE + "/auth/gmail/status").json()["connected"])
+        self.assertFalse(client.get(BASE + "/auth/calendar/status").json()["connected"])
+        # Disconnecting the last one revokes the permission at Google.
+        r = client.post(BASE + "/auth/gmail/disconnect").json()
+        self.assertEqual((r["revoked"], r["shared"]), (True, False))
+        self.assertEqual(self.google.revoked, [REFRESH])
+
+    def test_deleting_data_revokes_the_shared_permission_once(self):
+        client = self.sign_in_with(f"openid email profile {GMAIL_SCOPE} {CALENDAR_SCOPE}")
+        r = client.delete(BASE + "/account/data").json()
+        self.assertEqual((r["gmail_revoked"], r["calendar_revoked"]), (True, True))
+        self.assertEqual(self.google.revoked, [REFRESH])
+        self.assertFalse(self.app.state.tokens.has("google:g-1"))
+        self.assertFalse(self.app.state.tokens.has("google:g-1", "calendar"))
 
 
 if __name__ == "__main__":

@@ -54,7 +54,10 @@ def delete_my_data(
     store.delete(identity.user_id, "calendar")
     google = request.app.state.google_oauth
     revoked = bool(stored) and google.revoke(stored.refresh_token)
-    calendar_revoked = bool(calendar) and google.revoke(calendar.refresh_token)
+    if stored and calendar and calendar.refresh_token == stored.refresh_token:
+        calendar_revoked = revoked  # one Google permission covers both, so it is revoked once
+    else:
+        calendar_revoked = bool(calendar) and google.revoke(calendar.refresh_token)
     sessions.delete_user(identity.user_id)
     response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, secure=settings.secure_cookies,
                            samesite="lax")

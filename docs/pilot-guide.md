@@ -13,7 +13,7 @@ Thank you for trying Nexora. It is an early test copy. Please use a test account
 **What it can get wrong.** Suggestions are not always right. In our tests it missed things like "within 7 days" and sometimes skips a second request in a sentence. Always check the deadline before you confirm.
 
 **Your controls (Settings).**
-- Disconnect Gmail or Calendar at any time. Each is separate.
+- Google shows read-only Gmail and read-only Calendar when you sign in, and you can untick either. Disconnect either at any time in Settings; access at Google is withdrawn once both are off.
 - Delete my data removes your tasks, connections and sign-in sessions from the server.
 - You can also remove Nexora's access in your Google account's security settings.
 

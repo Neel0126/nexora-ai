@@ -151,9 +151,12 @@ class AccountDeletionTests(unittest.TestCase):
     def sign_in(self, sub="g-1"):
         client = TestClient(self.app, follow_redirects=False)
         self.google.sub = sub
+        keep = self.google.scope, self.google.refresh
+        self.google.scope, self.google.refresh = "openid email profile", None  # this helper models a sign-in that keeps no access
         q = parse_qs(urlparse(client.get(BASE + "/auth/google/login").headers["location"]).query)
         self.google.nonce = self.app.state.sessions._pending[q["state"][0]].nonce
         client.get(BASE + "/auth/google/callback", params={"code": "ok", "state": q["state"][0]})
+        self.google.scope, self.google.refresh = keep
         return client
 
     def connect(self, client):

@@ -110,12 +110,15 @@ class GoogleFlowTests(unittest.TestCase):
         app.state.google_oauth.nonce = pending.nonce
         return q, pending
 
-    def test_login_url_has_pkce_state_and_identity_scopes_only(self):
+    def test_login_url_has_pkce_state_and_read_only_scopes(self):
         app, client = self.make()
         q, pending = self.begin(app, client)
         self.assertEqual(q["code_challenge"][0], pkce_challenge(pending.code_verifier))
         self.assertEqual(q["code_challenge_method"], ["S256"])
-        self.assertEqual(q["scope"], ["openid email profile"])
+        self.assertEqual(q["scope"], ["openid email profile https://www.googleapis.com/auth/gmail.readonly "
+                                      "https://www.googleapis.com/auth/calendar.readonly"])
+        self.assertEqual(q["access_type"], ["offline"])
+        self.assertFalse([x for x in q["scope"][0].split() if any(w in x for w in ("send", "modify", "compose", "events"))])
 
     def test_callback_creates_session_for_allowed_user(self):
         app, client = self.make()

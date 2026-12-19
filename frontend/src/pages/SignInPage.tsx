@@ -4,7 +4,7 @@ import { useAuth } from "../store/authStore";
 
 const PROMISES = [
   "Gmail access is read-only. Nexora never sends, changes or deletes your mail.",
-  "Your calendar is read-only too, and only if you connect it.",
+  "Your calendar is read-only too. Google shows both permissions when you sign in, and you can untick either one.",
   "Emails are reviewed on the server with simple rules. Nothing goes to an AI service unless you turn that on.",
   "Disconnect Gmail or Calendar, or delete all your data, from Settings at any time.",
 ];
@@ -29,7 +29,7 @@ export function SignInPage() {
         <>
           <ButtonLink variant="primary" size="lg" icon={<LogIn />} href="/api/v1/auth/google/login">Continue with Google</ButtonLink>
           <p className="text-[13px] text-muted max-w-md">
-            Test build: only approved test accounts can sign in. If Google says “Access blocked”, ask the developer to add your account as a test user.
+            Google will list what Nexora asks to use: read-only Gmail and read-only Calendar. Test build: only approved test accounts can sign in. If Google says “Access blocked”, ask the developer to add your account as a test user.
           </p>
         </>
       )}

@@ -1,9 +1,10 @@
 """Google sign-in with OpenID Connect, PKCE, state and nonce.
 
-Sign-in asks only for identity scopes. Gmail read-only is requested separately, when the
-signed-in user chooses Connect Gmail, and its refresh token is stored encrypted
-(app.core.token_store). Calendar read-only arrives in Week 6. Send and write scopes are
-never requested.
+Sign-in asks Google for identity plus read-only Gmail and read-only Calendar in one consent
+screen, so the person sees everything the app will use before agreeing. Google lets them untick
+either one, and only what is granted is kept. The refresh token is stored encrypted
+(app.core.token_store). Gmail and Calendar can also be connected later from Settings. Send and
+write scopes are never requested.
 """
 
 import base64
@@ -24,11 +25,12 @@ GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly"
 GOOGLE_ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
 SIGN_IN_SCOPES = ("openid", "email", "profile")
-# Each is requested separately, only when the user presses Connect. Never send or modify scopes.
+# Everything asked for at sign-in. Read-only only: never send or modify scopes.
 READ_ONLY_SCOPES = (
     GMAIL_SCOPE,
     CALENDAR_SCOPE,
 )
+SIGN_IN_ACCESS_SCOPES = (*SIGN_IN_SCOPES, *READ_ONLY_SCOPES)
 
 
 class GoogleAuthError(Exception):
@@ -47,7 +49,7 @@ def get_oauth_configuration_status(settings: Settings) -> dict[str, object]:
     return {
         "configured": bool(settings.google_client_id and settings.google_client_secret),
         "redirect_uri": settings.google_redirect_uri,
-        "scopes": list(SIGN_IN_SCOPES),
+        "scopes": list(SIGN_IN_ACCESS_SCOPES),
     }
 
 

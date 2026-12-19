@@ -396,3 +396,7 @@ dialog.month-dialog::backdrop { background: rgb(31 30 29 / 0.35); }
 /* The List / Month switch sits on its own row now that the Calendar page has no title block. */
 .view-bar { display: flex; justify-content: flex-end; margin: 1.5rem 0 1rem; }
 .view-bar .view-switch { margin-left: 0; }
+
+/* Section titles on the Settings page */
+.settings-group { font-family: var(--font-serif, "Source Serif 4", Georgia, serif); font-size: 1.2rem; font-weight: 600; margin: 2.25rem 0 0.9rem; color: var(--color-ink); }
+.settings-stack > section { margin: 0; } /* the panels add their own margins elsewhere; here the grid gap spaces them */

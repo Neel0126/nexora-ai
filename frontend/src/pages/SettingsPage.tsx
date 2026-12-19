@@ -1,19 +1,21 @@
 import { Button } from "../components/ui";
 import { useEffect, useState } from "react";
-import { ShieldCheck, Trash2 } from "lucide-react";
+import { LogOut, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { CalendarPanel } from "../components/CalendarPanel";
 import { CalendarWritePanel } from "../components/CalendarWritePanel";
 import { GmailPanel } from "../components/GmailPanel";
 import { apiClient } from "../services/api";
-import { getExternalAiConsent, setBriefingAiConsent, setExternalAiConsent } from "../services/preferences";
+import { getBriefingAiConsent, getExternalAiConsent, setBriefingAiConsent, setExternalAiConsent } from "../services/preferences";
 import { useAuth } from "../store/authStore";
 import type { AccountSummary, DeleteDataResult } from "../types";
 
 export function SettingsPage() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const [summary, setSummary] = useState<AccountSummary | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [allowAi, setAllowAi] = useState(() => getExternalAiConsent(user?.id));
+  const [allowBriefing, setAllowBriefing] = useState(() => getBriefingAiConsent(user?.id));
+  const [signingOut, setSigningOut] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -34,12 +36,18 @@ export function SettingsPage() {
     setAllowAi(next);
   }
 
+  function changeBriefing(next: boolean) {
+    if (!user) return;
+    setBriefingAiConsent(user.id, next);
+    setAllowBriefing(next);
+  }
+
   async function deleteData() {
     setDeleting(true);
     setDeleteError(null);
     try {
       const done = await apiClient.deleteAccountData();
-      if (user) { setExternalAiConsent(user.id, false); setBriefingAiConsent(user.id, false); }
+      if (user) { setExternalAiConsent(user.id, false); setBriefingAiConsent(user.id, false); setAllowAi(false); setAllowBriefing(false); }
       setResult(done);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Could not delete your data. Nothing was confirmed deleted. Try again.");
@@ -74,37 +82,69 @@ export function SettingsPage() {
     );
   }
 
+  const geminiOff = !!summary && !summary.external_ai_available;
+  const uses = [allowAi && "reviewing emails", allowBriefing && "the Daily briefing summary"].filter(Boolean).join(" and ");
+
   return (
     <>
-      <div className="intro"><div><h1>Settings</h1><p>Your connections, what leaves this app, and your saved data.</p></div></div>
+      <div className="intro"><div><h1>Settings</h1><p>Your account, your connections, what leaves this app, and your saved data.</p></div></div>
 
-      <GmailPanel needsReconnect={false} onChange={() => setVersion(n => n + 1)} />
-      <CalendarPanel onChange={() => setVersion(n => n + 1)} />
-      <CalendarWritePanel onChange={() => setVersion(n => n + 1)} />
-
-      <section className="panel mt-6">
-        <h2 className="heading"><span className="tile"><ShieldCheck /></span>AI processing</h2>
-        <p className="mt-3 text-sm">
-          By default every email is reviewed <strong>on this server with local rules</strong>. Nothing is sent to an outside company.
-        </p>
-        <p className="mt-2 text-sm text-muted">
-          If you turn this on, the text of the email you review (up to 20,000 characters, including names or
-          details it contains) is sent to Google's Gemini service to find tasks. It is sent only when you press
-          Analyze, never in the background. Gemini can make mistakes, so you still approve every task.
-          If Gemini is unavailable, the review falls back to local rules.
-        </p>
-        {summary && !summary.external_ai_available && (
-          <p className="mt-2 text-sm text-muted">This server is not set up for Gemini, so reviews stay local whatever you choose.</p>
-        )}
-        <label className="mt-4 flex items-start gap-3 cursor-pointer">
-          <input type="checkbox" checked={allowAi} onChange={event => changeAi(event.target.checked)} />
-          <span>Let Gemini read the emails I review <span className="text-muted text-sm">(saved in this browser, for this account)</span></span>
-        </label>
-        <p className="mt-3 text-sm font-medium">{allowAi ? "Reviews may use Gemini." : "Local review only."}</p>
+      <section className="panel" aria-label="Account">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="tile"><UserRound /></span>
+          <div className="mr-auto min-w-0">
+            <p className="font-medium truncate">{user?.name || "Signed in"}</p>
+            <p className="text-sm text-muted truncate">{user?.email}</p>
+          </div>
+          <Button variant="secondary" icon={<LogOut />} loading={signingOut}
+            onClick={() => { setSigningOut(true); void signOut().finally(() => setSigningOut(false)); }}>Sign out</Button>
+        </div>
       </section>
 
-      <section className="panel mt-6">
-        <h2 className="heading"><span className="tile"><Trash2 /></span>Delete my data</h2>
+      <h2 className="settings-group">Connections</h2>
+      <div className="settings-stack grid gap-6">
+        <GmailPanel needsReconnect={false} onChange={() => setVersion(n => n + 1)} />
+        <CalendarPanel onChange={() => setVersion(n => n + 1)} />
+        <CalendarWritePanel onChange={() => setVersion(n => n + 1)} />
+      </div>
+
+      <h2 className="settings-group">AI and privacy</h2>
+      <section className="panel" aria-label="AI and privacy">
+        <h3 className="heading"><span className="tile"><ShieldCheck /></span>Gemini</h3>
+        <p className="mt-3 text-sm">
+          Everything runs <strong>on this server with simple rules</strong> and nothing is sent to an outside company, unless you turn on a switch below.
+          Gemini is Google's AI service and can make mistakes, so you still approve every task. If Gemini is unavailable, the app falls back to its own rules.
+        </p>
+        {geminiOff && <p className="mt-2 text-sm text-muted">This server is not set up for Gemini, so everything stays local whatever you choose.</p>}
+
+        <label className="mt-5 flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" className="mt-1" checked={allowAi} onChange={event => changeAi(event.target.checked)} />
+          <span>
+            Let Gemini read the emails I review
+            <span className="block text-sm text-muted mt-0.5">
+              The text of the email you review (up to 20,000 characters, including any names or details in it) is sent when you press Analyze, never in the background.
+            </span>
+          </span>
+        </label>
+
+        <label className="mt-4 flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" className="mt-1" checked={allowBriefing} onChange={event => changeBriefing(event.target.checked)} />
+          <span>
+            Let Gemini write my Daily briefing summary
+            <span className="block text-sm text-muted mt-0.5">
+              Each time you open Daily briefing, the titles and times of today's events and the titles and due dates of your open tasks are sent.
+              Email text, task source sentences and your name are not sent.
+            </span>
+          </span>
+        </label>
+
+        <p className="mt-4 text-sm font-medium">{uses ? `Gemini may be used for ${uses}.` : "Nothing is sent to Gemini."}</p>
+        <p className="mt-1 text-xs text-muted">Saved in this browser, for this account. Nexora does not store what is sent.</p>
+      </section>
+
+      <h2 className="settings-group">Your data</h2>
+      <section className="panel" aria-label="Delete my data">
+        <h3 className="heading"><span className="tile"><Trash2 /></span>Delete my data</h3>
         <p className="mt-3 text-sm">
           Removes all your saved tasks{summary ? ` (${summary.task_count} now)` : ""}, disconnects Gmail and Calendar, removes the Nexora tasks calendar if you made one, revokes
           their access at Google, and signs you out everywhere. Email text is never stored, only the tasks you added.

@@ -24,6 +24,7 @@ The "Write with Gemini" button asks Gemini to write a short paragraph about the 
 - When Gemini is on, "At a glance" shows only Gemini's text. The simple rule-based summary shows while Gemini is off, if Gemini fails, or after "Show the simple summary".
 - After that agreement the summary is written automatically each time the page opens, once per open. Ticking or editing a task later clears it, and the button writes it again. Nothing runs in the background.
 - If the server has no Gemini set up, the whole block is hidden.
+- Settings > AI and privacy has a switch for it, next to the one for email review, so both choices are in one place and either can be turned off there.
 - The agreement lists what is sent. The choice is saved in this browser for that account, separately from the email-review choice because different data is sent. "Stop allowing Gemini" and "Delete my data" both clear it.
 - Sent: titles and times of today's events, the title, due date and a status (overdue, due today, planned today, upcoming, needs a date, no deadline) of every open task, and the longest free gap. The status is worked out by the server from the dates, so Gemini does not guess it. Not sent: email text, task source sentences, ids, the person's name or email address. Nothing is stored.
 - Titles are untrusted text. The prompt says to ignore instructions inside them, and Gemini has no tools.

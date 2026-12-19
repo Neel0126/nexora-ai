@@ -1,0 +1,17 @@
+.git
+.gitignore
+**/.env
+**/.env.*
+**/env.*.template
+backend/.venv
+backend/.venv312
+**/__pycache__
+**/*.pyc
+backend/tests
+backend/eval
+frontend/node_modules
+frontend/dist
+docs
+*.md
+check.sh
+run.sh

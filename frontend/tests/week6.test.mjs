@@ -75,3 +75,8 @@ test("a database outage and a Calendar outage are explained in plain words", asy
   globalThis.fetch = reply(503, "Email review unavailable");
   await assert.rejects(apiClient.listTasks(), /local API is unavailable/);
 });
+
+test("a rate limit is explained in plain words", async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ detail: "rate_limited" }), { status: 429 });
+  await assert.rejects(apiClient.listTasks(), /Too many requests/);
+});

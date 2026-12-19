@@ -84,3 +84,5 @@ Before using personal data, protect OAuth tokens, restrict access per user, supp
 ## Later
 
 Add editable drafts and scheduling with approvals, then meeting transcription, searchable memory, conversational agents and automated workflows.
+
+- Private pilot deployment: [docs/week-9.md](docs/week-9.md), tester notes: [docs/pilot-guide.md](docs/pilot-guide.md)

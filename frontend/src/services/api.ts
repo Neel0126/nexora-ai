@@ -51,6 +51,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const detail = await response.json().then(body => body?.detail, () => null);
     if (detail === "gmail_reconnect_required") throw new GmailReconnectError();
   }
+  if (response.status === 429) throw new Error("Too many requests. Wait a minute and try again.");
   if (response.status === 502) {
     const detail = await response.json().then(body => body?.detail, () => null);
     throw new Error(detail === "calendar_unavailable"

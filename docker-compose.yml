@@ -1,0 +1,28 @@
+# A production-like copy on one machine: Nexora plus its own MongoDB.
+#   1. cp backend/env.production.template backend/.env.production   and fill it in
+#   2. docker compose up --build
+# MongoDB is not published to the network. Only Nexora's port 8000 is.
+services:
+  nexora:
+    build: .
+    env_file: backend/.env.production
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+    ports:
+      - "8000:8000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+volumes:
+  mongo-data:

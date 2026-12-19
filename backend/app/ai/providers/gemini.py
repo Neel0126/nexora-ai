@@ -6,6 +6,7 @@ validates it with Pydantic and checks every quote against the email before use.
 """
 
 import json
+import time
 
 import httpx
 
@@ -14,6 +15,12 @@ from app.core.config import Settings, get_settings
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 MAX_OUTPUT_TOKENS = 4096
+# Gemini answers 429 (rate limit) and 503 (overloaded) for short spells. One quick retry usually succeeds.
+# Timeouts and other errors are not retried: they would only make the user wait longer.
+RETRY_STATUSES = {429, 503}
+RETRY_DELAY_SECONDS = 1.5
+MAX_RETRY_DELAY_SECONDS = 3.0
+_sleep = time.sleep  # replaced in tests
 
 
 class GeminiError(Exception):
@@ -47,16 +54,28 @@ class GeminiProvider:
             },
         }
 
+    @staticmethod
+    def _retry_delay(response: httpx.Response) -> float:
+        try:
+            asked = float(response.headers.get("retry-after", ""))
+        except ValueError:
+            asked = RETRY_DELAY_SECONDS
+        return max(0.0, min(asked, MAX_RETRY_DELAY_SECONDS))
+
     def review(self, sentences: list[str]) -> object:
         if not self.is_configured():
             raise GeminiError("not_configured")
         url = f"{API_ROOT}/{self.model}:generateContent"
         try:
             with httpx.Client(transport=self._transport, timeout=self._settings.gemini_timeout_seconds) as client:
-                response = client.post(
-                    url, json=self.build_request(sentences),
-                    headers={"x-goog-api-key": self._settings.gemini_api_key},
-                )
+                for attempt in range(2):
+                    response = client.post(
+                        url, json=self.build_request(sentences),
+                        headers={"x-goog-api-key": self._settings.gemini_api_key},
+                    )
+                    if response.status_code not in RETRY_STATUSES or attempt == 1:
+                        break
+                    _sleep(self._retry_delay(response))
         except httpx.TimeoutException:
             raise GeminiError("timeout") from None
         except httpx.HTTPError:

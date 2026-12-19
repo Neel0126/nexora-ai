@@ -1,88 +1,122 @@
 # Nexora AI
 
-Paste an English email, select **Analyze email**, then review the suggested tasks and deadlines. Expand any suggestion to check its original sentence. Choose which items to add to your tasks, then see and complete them on the **Calendar** page.
+Turn email into tasks you approve. Nexora reads an email, suggests the tasks and deadlines in it, and shows the sentence each one came from. Nothing is saved until you say so. Approved tasks appear on a calendar and in a daily briefing.
 
-Week 1 runs locally with React, TypeScript, Tailwind CSS and FastAPI. It uses English extraction rules and requires no email account, database server or AI key. Use sample data. The local server has one shared user, and restarting it clears saved tasks and their source sentences.
+It is an early test build: use test accounts and sample mail, and check every suggestion before you keep it.
 
-[Week 1 audit](docs/week-1-audit.md) · [Week 2 notes](docs/week-2.md) · [Week 3 notes](docs/week-3.md) · [Week 5 notes](docs/week-5.md) · [Week 6 notes](docs/week-6.md) · [Week 7 notes](docs/week-7.md) · [Week 8 notes](docs/week-8.md) · [Feature freeze](docs/feature-freeze.md) · [Architecture and wireframe](docs/architecture.md) · [API contract](docs/api.md) · [Database and task storage](docs/database.md) · [Sample emails](frontend/src/examples.json)
+## What it does
 
-## Project Structure
+| Page | What you do there |
+| --- | --- |
+| **Daily briefing** (opens first) | See today's Google Calendar events and your planned tasks in one list, with what is overdue or due called out first. An optional Gemini-written summary sits at the top once you allow it |
+| **Inbox** | Open a message from your Gmail inbox (sample messages for test users) or paste an email. Each suggested task shows its source sentence. Edit, reject (with Undo) or add it |
+| **Calendar** | A month grid and a list of your tasks, with Google Calendar events shown beside them as read-only items. Give a task a time, and optionally add it to a separate **Nexora tasks** calendar |
+| **Settings** | Your account, Gmail and Calendar connections, the two Gemini switches (email review and the daily summary), and **Delete my data** |
 
-- `frontend/` — React + TypeScript + Vite client (`src/components`, `pages`, `services`, `hooks`, `store`, `types`, `routes`, `App.tsx`)
-- `backend/` — FastAPI backend (`app/api/v1`, `core`, `models`, `schemas`, `repositories`, `services`, `ai`, `integrations`, `database`, `utils`, `tests`)
-- `docs/` — Architecture and design notes
+Sign-in is with Google. Test users can also sign in with synthetic accounts that need no Google at all.
 
-## Backend Quickstart
+## Safety rules
 
-From the repository root, use Python 3.12 or newer in the first terminal.
+- **Read-only mail and calendar.** Gmail and Google Calendar are read with read-only access. Email sending is disabled and your own calendar events are never changed.
+- **Adding events is separate and off by default.** If you allow it in Settings, task events go to a separate Nexora tasks calendar and nothing else. See [scheduling](docs/scheduling.md).
+- **AI is optional and off by default.** Reviews and summaries use local rules on the server. Gemini is used only when you turn on its switch, and each switch says exactly what is sent. See [Settings](docs/settings.md) and [Daily briefing](docs/daily-briefing.md).
+- **Email is untrusted text.** Instructions written inside an email are never followed, and text aimed at software is never quoted back as a summary.
+- **You control your data.** Disconnect Gmail or Calendar, or delete everything (tasks, connections, the Nexora tasks calendar, and access at Google) from Settings. Email text is never stored, only the tasks you add.
+- **Secrets stay out of git.** `backend/.env.local` is git-ignored, and `bash check.sh` fails if an env file is ever tracked.
 
-```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m unittest -v
-.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --no-proxy-headers --no-access-log
+## Quick start
+
+You need Python 3.12 or newer and Node.js 22.12 or newer. From the repository root:
+
+```bash
+bash run.sh
 ```
 
-On macOS or Linux, use these commands instead.
+This sets up both halves on first run, starts the API on port 8000 and the web app on port 5173, and prints the address. Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Press Ctrl+C to stop both. If a port is already in use, it tells you and stops.
+
+By default `run.sh` uses `AUTH_MODE=dev`, so you pick a synthetic test user (`test1@nexora.test`) and see sample mail and sample calendar events. No Google account, database or AI key is needed. Tasks live in memory and are lost when the server stops.
+
+To use real Google sign-in, MongoDB or Gemini, put the settings in `backend/.env.local` (see [Configuration](#configuration)). `run.sh` loads it automatically.
+
+## Try the flow
+
+1. Sign in as `test1@nexora.test`. **Daily briefing** opens first with sample events.
+2. Open **Inbox**, choose **Project review on Friday** and read the summary and the two suggested tasks. Open a task's source to see its sentence.
+3. Reject one, add the other, then open **Calendar**. The task is there, and the nav shows an open-task count.
+4. On a task, choose **Set a time**, then go back to **Daily briefing** to see it in your day.
+5. Back in Inbox, choose **Paste an email instead** and paste `Please send the slides by Thursday. Can you confirm attendance?`. Expect two suggestions: the first with a Thursday deadline, the second with none.
+
+## Configuration
+
+FastAPI reads settings from the process environment at startup. [`backend/.env.example`](backend/.env.example) lists every setting. `run.sh` loads `backend/.env.local` for you. For a manual start, export the variables in your shell.
+
+| Setting | Purpose |
+| --- | --- |
+| `AUTH_MODE` | `local` (one shared loopback user), `dev` (synthetic test users, the `run.sh` default) or `google` (real sign-in, needs the Google settings) |
+| `ALLOWED_TEST_USERS` | Comma-separated Google accounts allowed to sign in, required in `google` mode |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google OAuth. Sign-in asks for read-only Gmail and read-only Calendar. Adding events asks for `calendar.app.created` separately, and that scope must be on your Google consent screen first |
+| `TOKEN_ENCRYPTION_KEY` | Encrypts Google refresh tokens. Required outside development |
+| `MONGODB_URI`, `MONGODB_DB` | Save tasks and sessions in MongoDB. Empty keeps them in memory |
+| `REVIEW_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` | `REVIEW_PROVIDER=gemini` plus a key makes the Gemini switches in Settings available. Without them everything stays local |
+
+Never commit keys. Use a throwaway database for tests, and a separate `MONGODB_DB` from any other project.
+
+## Manual start
+
+Use this instead of `run.sh` if you want the two servers in separate terminals.
 
 ```bash
 cd backend
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m unittest -v
-.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --no-proxy-headers --no-access-log
+AUTH_MODE=dev .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --no-proxy-headers --no-access-log
 ```
 
-Visit `http://127.0.0.1:8000/docs` and test `POST /api/v1/emails/review` (or `POST /api/email/review` for backward compatibility).
-
-## Frontend Quickstart
-
-From the repository root, open a second terminal with Node.js 22.12 or newer.
-
-```powershell
+```bash
 cd frontend
 npm ci
-npm test
-npm run build
 npm run dev -- --host 127.0.0.1
 ```
 
-Open [Nexora](http://127.0.0.1:5173). Vite proxies `/api` and `/health` requests to port 8000. Use `npm run build` to type-check and build the frontend. If PowerShell blocks npm scripts, use `npm.cmd` in place of `npm`.
+On Windows PowerShell, use `.venv\Scripts\python.exe`, set the variable with `$env:AUTH_MODE="dev"`, and use `npm.cmd` if scripts are blocked. Vite proxies `/api` and `/health` to port 8000. If port 8000 is taken, start Uvicorn with `--port 8001` and set `NEXORA_API_PORT=8001` before starting Vite. The interactive API docs are at `http://127.0.0.1:8000/docs` in development only.
 
-## Sign-in (Week 2)
+Use one worker bound to 127.0.0.1, and do not expose the development proxy to other machines.
 
-By default in development the API shares one loopback user, as in Week 1. To try sign-in with synthetic test users, start the backend with `AUTH_MODE=dev` and choose `test1@nexora.test` in the app. Google sign-in and the Gemini comparison are described in [Week 2 notes](docs/week-2.md). Run `python -m eval.compare` in `backend` for the labelled-email baseline.
+## Checks and tests
 
-## Check the flow
+```bash
+bash check.sh
+```
 
-1. The launch example should show three suggestions. Switch to **Office update** to see an empty result.
-2. Paste `Please send the slides by Thursday. Can you confirm attendance?` over the sample. Choose **Analyze email** or press Ctrl+Enter.
-3. Expect two suggestions. The first has a Thursday deadline and the second has no deadline.
-4. Uncheck the second item, add the first and open **Calendar** (the List view shows it). Only the selected item should appear on a fresh server.
+This runs the backend tests, the frontend tests, the TypeScript check, the production build, and the "no env file in git" check. MongoDB tests are skipped when MongoDB is not running. To run the parts yourself:
 
-## Local safety and testing
+```bash
+cd backend && .venv/bin/python -W ignore -m unittest
+cd frontend && npm test && npx tsc --noEmit && npm run build
+```
 
-Use the same checkout for frontend and backend. The backend tests also read the dashboard examples. The frontend tests use Node's built-in runner and TypeScript stripping. Close the running Vite server before `npm ci` on Windows if a native file is locked.
+- [16 labelled regression emails](backend/tests/emails.json) and the evaluation tools in `backend/eval` (`python -m eval.compare --split dev` for the baseline). The final holdout set was already run once and must not be tuned on.
+- `bash smoke.sh https://your-address` checks a running copy from the outside. It signs in nowhere and changes nothing.
+- Not tested yet: real Google sign-in and calendar writes, real Gemini answers, and the Docker build. Do those by hand with your own test accounts.
 
-FastAPI reads process variables on startup. `backend/.env.example` is a reference file. No dotenv loader is installed. `ENVIRONMENT` defaults to `development`. Only local development has a shared identity. Other environments reject API requests until authentication is implemented. Use a single worker bound to 127.0.0.1. Do not expose the development proxy to other machines.
+## Project structure
 
-If port 8000 already holds a session you need to keep, append `--port 8001` to the Uvicorn command and set `$env:NEXORA_API_PORT="8001"` before starting Vite in PowerShell. Each API process has independent tasks. Reloading or stopping an API process loses its tasks.
+- `frontend/` — React, TypeScript, Tailwind and Vite (`src/pages`, `components`, `services`, `hooks`, `store`, `routes`, `types`)
+- `backend/` — FastAPI (`app/api/v1`, `core`, `models`, `schemas`, `repositories`, `services`, `ai`, `integrations`, `database`, `utils`, `tests`, `eval`)
+- `docs/` — design notes, the API contract and deployment guides
+- `run.sh`, `check.sh`, `smoke.sh`, `Dockerfile`, `docker-compose.yml` — start, verify and package the app
 
-Try the [16 labelled regression emails](backend/tests/emails.json). In the internship example, confirmation is due Wednesday at 5 PM. Preparing the demo has no specified deadline. Both actions keep the original sentence and can be saved independently. Review never creates a calendar event.
+## Documentation
 
-## First Release Backlog
+- Product pages: [Daily briefing](docs/daily-briefing.md) · [Settings](docs/settings.md) · [Scheduling and Google Calendar](docs/scheduling.md)
+- Design: [Architecture and wireframe](docs/architecture.md) · [API contract](docs/api.md) · [Database and task storage](docs/database.md) · [Sample emails](frontend/src/examples.json)
+- Build notes: [Week 1 audit](docs/week-1-audit.md) · [Week 2](docs/week-2.md) · [Week 3](docs/week-3.md) · [Week 5](docs/week-5.md) · [Week 6](docs/week-6.md) · [Week 7](docs/week-7.md) · [Week 8](docs/week-8.md) · [Feature freeze](docs/feature-freeze.md)
+- Running it for others: [Private pilot deployment](docs/week-9.md) · [Tester guide](docs/pilot-guide.md)
 
-| Milestone | Platform developer | AI developer | Acceptance check |
-|---|---|---|---|
-| Email review | Add Google OAuth with Gmail read-only access | Compare Gemini structured output against local rules using sample messages | Each proposed task links back to its source. Informational mail produces no task |
-| Task list | Save confirmed tasks in MongoDB by signed-in user | Flag missing or unclear deadlines for review | Rejecting creates nothing. Confirming twice saves one task. A second user cannot access it |
-| Today view | Add read-only Google Calendar and display local dates | Combine upcoming events and confirmed tasks into an on-demand briefing | Display the correct local day, including empty schedules. Show an error if sync fails |
+## Deployment
 
-Before using personal data, protect OAuth tokens, restrict access per user, support disconnect and deletion, and explain any external AI processing. Treat all email content as untrusted data. Keep email sending disabled. Calendar writing is off until a person allows it, and then limited to a separate Nexora tasks calendar (see [scheduling](docs/scheduling.md)).
+A private pilot runs as one container with its own MongoDB: copy `backend/env.production.template` to `backend/.env.production`, fill it in, and run `docker compose up --build`. In production the server refuses to start unless sign-in, https addresses, allowed hosts, MongoDB and a token key are all set. Full steps and rules are in [docs/week-9.md](docs/week-9.md).
 
-## Later
+## Not built yet
 
-Add editable drafts and scheduling with approvals, then meeting transcription, searchable memory, conversational agents and automated workflows.
-
-- Private pilot deployment: [docs/week-9.md](docs/week-9.md), tester notes: [docs/pilot-guide.md](docs/pilot-guide.md)
+Editable drafts, sending email, changing your own calendar events, meeting transcription, searchable memory, conversational agents and automated workflows. Scheduling is deliberately limited to the separate Nexora tasks calendar.

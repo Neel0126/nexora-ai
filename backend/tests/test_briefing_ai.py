@@ -58,6 +58,26 @@ class PayloadTests(unittest.TestCase):
         self.assertEqual(planned["planned"], "22:00-23:00")
         self.assertTrue(payload["events"])
 
+    def test_every_open_task_is_sent_with_a_status_worked_out_from_its_dates(self):
+        tasks = TaskService(InMemoryTaskRepository())
+
+        def add(title, due=None, done=False):
+            made = tasks.create_task(TaskCreate(title=title), "u1")
+            if due:
+                tasks.update_task(made.id, TaskUpdate(due_date=due), "u1")
+            if done:
+                tasks.update_task(made.id, TaskUpdate(completed=True), "u1")
+
+        add("Later job", "2026-12-30")
+        add("Today job", "2026-12-19")
+        add("Late job", "2026-12-10")
+        add("Finished late job", "2026-12-01", done=True)
+        add("Loose job")
+        briefing = BriefingService(tasks).build_briefing(date(2026, 12, 19), "u1", None, IST)
+        sent = [(t["title"], t["status"]) for t in build_payload(briefing, IST)["tasks"]]
+        self.assertEqual(sent, [("Late job", "overdue"), ("Today job", "due today"),
+                                ("Later job", "upcoming"), ("Loose job", "needs a date")])
+
     def test_a_planned_task_is_not_a_task_that_needs_a_date(self):
         self.assertNotIn(self.planned.id, [t.id for t in self.briefing.needs_date])
         self.assertTrue(any("Planned today: Prepare the demo at 22:00" in line for line in self.briefing.summary.lines))

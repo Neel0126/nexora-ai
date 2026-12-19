@@ -136,6 +136,8 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
     </section>
   );
   const timeline = briefing ? dayTimeline(briefing) : [];
+  // With Gemini on, the summary area shows only Gemini's text. The simple summary returns if Gemini fails or is hidden.
+  const waiting = aiAvailable && aiAllowed && !ai && (aiStep === "working" || !autoTried.current);
   const hasCalendar = briefing?.calendar_status === "connected" || briefing?.calendar_status === "sample";
 
   return (
@@ -157,41 +159,46 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
           )}
           <section className="panel" aria-label="Daily briefing">
             <h2 className="heading"><span className="tile"><Newspaper /></span>At a glance</h2>
-            <ul className="grid gap-1.5 mt-3 text-sm">
-              {summaryLines(briefing).map((line, index) => <li key={index}>{line}</li>)}
-            </ul>
-            {!aiAvailable ? null : ai ? (
-              <div className="mt-4 rounded-xl border border-line bg-accent-soft/40 p-4" role="region" aria-label="Gemini summary">
-                <p className="heading text-base"><span className="tile"><Sparkles /></span>Written by Gemini</p>
-                <p className="mt-2 text-sm">{ai.text}</p>
-                <p className="text-xs text-muted mt-2">
-                  Gemini can make mistakes. Check it against the list below.{" "}
-                  <Button variant="text" onClick={() => setAi(null)}>Hide</Button>{" "}
+            {ai ? (
+              <div role="region" aria-label="Gemini summary">
+                <p className="mt-3 text-[0.95rem] leading-relaxed">{ai.text}</p>
+                <p className="text-xs text-muted mt-3">
+                  <Sparkles size={13} className="inline -mt-0.5 mr-1" />Written by Gemini, which can make mistakes. Check it against the lists below.{" "}
+                  <Button variant="text" onClick={() => setAi(null)}>Show the simple summary</Button>{" "}
                   <Button variant="text" onClick={stopAllowingGemini}>Stop allowing Gemini</Button>
                 </p>
               </div>
-            ) : aiStep === "asking" ? (
-              <div className="mt-4 rounded-xl border border-line p-4" role="region" aria-label="Allow Gemini">
-                <p className="text-sm font-medium">Send today’s titles and times to Gemini?</p>
-                <p className="text-sm text-muted mt-1">
-                  Gemini is Google’s AI service. It would receive the titles and times of today’s events, and the titles and dates of your open tasks.
-                  Email text, task source sentences and your name are not sent, and nothing is stored. It runs only when you press the button.
-                </p>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  <Button variant="primary" size="sm" onClick={allowGemini}>Allow and write summary</Button>
-                  <Button variant="secondary" size="sm" onClick={() => setAiStep("idle")}>Cancel</Button>
-                </div>
-              </div>
+            ) : waiting ? (
+              <p role="status" className="mt-3 text-sm text-muted"><Sparkles size={15} className="inline -mt-0.5 mr-1" />Gemini is writing today’s summary…</p>
             ) : (
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Button variant="secondary" size="sm" disabled={aiStep === "working"} onClick={chooseGemini}>
-                  <Sparkles size={16} />{aiStep === "working" ? "Writing…" : aiAllowed ? "Write again with Gemini" : "Write with Gemini"}
-                </Button>
-                <span className="text-xs text-muted">
-                  {aiAllowed ? "Gemini writes this summary when you open the page. The lines above come from simple rules."
-                    : "Optional. The lines above come from simple rules and never leave this app."}
-                </span>
-              </div>
+              <>
+                <ul className="grid gap-1.5 mt-3 text-sm">
+                  {summaryLines(briefing).map((line, index) => <li key={index}>{line}</li>)}
+                </ul>
+                {!aiAvailable ? null : aiStep === "asking" ? (
+                  <div className="mt-4 rounded-xl border border-line p-4" role="region" aria-label="Allow Gemini">
+                    <p className="text-sm font-medium">Let Gemini write this summary?</p>
+                    <p className="text-sm text-muted mt-1">
+                      Gemini is Google’s AI service. It would receive the titles and times of today’s events, and the titles and dates of your open tasks.
+                      Email text, task source sentences and your name are not sent, and nothing is stored. After you allow it, it writes the summary each time you open this page.
+                    </p>
+                    <div className="flex flex-wrap gap-2 mt-3">
+                      <Button variant="primary" size="sm" onClick={allowGemini}>Allow and write summary</Button>
+                      <Button variant="secondary" size="sm" onClick={() => setAiStep("idle")}>Not now</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <Button variant="secondary" size="sm" onClick={chooseGemini}>
+                      <Sparkles size={16} />{aiAllowed ? "Write again with Gemini" : "Write with Gemini"}
+                    </Button>
+                    <span className="text-xs text-muted">
+                      {aiAllowed ? "Gemini writes the summary when you open the page. This one comes from simple rules."
+                        : "Optional. This summary comes from simple rules and never leaves this app."}
+                    </span>
+                  </div>
+                )}
+              </>
             )}
             {aiAvailable && aiNote && <p role="status" className="text-sm text-muted mt-3">{aiNote}</p>}
           </section>

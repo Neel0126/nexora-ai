@@ -44,14 +44,26 @@ def build_payload(briefing: BriefingResponse, zone: ZoneInfo) -> dict:
             entry["planned"] = f"{_clock(item.scheduled_start, zone)}-{_clock(item.scheduled_end, zone)}"
         return entry
 
-    tasks = (
-        [task(t, "overdue") for t in briefing.overdue]
-        + [task(t, "due today") for t in briefing.due_today]
-        + [task(t, "planned today") for t in briefing.scheduled]
-        + [task(t, "needs a date") for t in briefing.needs_date]
-    )
-    seen: set[str] = set()
-    unique = [entry for entry in tasks if not (entry["title"] + entry["status"] in seen or seen.add(entry["title"] + entry["status"]))]
+    # Every open task goes with its status worked out here from the dates, so the model never has to guess it.
+    today = briefing.local_date.isoformat()
+    planned_ids = {t.id for t in briefing.scheduled}
+    undated_ids = {t.id for t in briefing.needs_date}
+
+    def status_of(item) -> str:
+        if item.due_date and item.due_date < today:
+            return "overdue"
+        if item.due_date == today:
+            return "due today"
+        if item.id in planned_ids:
+            return "planned today"
+        if item.due_date:
+            return "upcoming"
+        return "needs a date" if item.id in undated_ids else "no deadline"
+
+    order = ["overdue", "due today", "planned today", "upcoming", "needs a date", "no deadline"]
+    open_tasks = [t for t in briefing.tasks if not t.completed]
+    entries = sorted(((order.index(status_of(t)), task(t, status_of(t))) for t in open_tasks), key=lambda pair: pair[0])
+    unique = [entry for _, entry in entries]
     best = briefing.summary.best_slot
     return {
         "date": briefing.local_date.isoformat(),

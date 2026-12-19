@@ -12,6 +12,8 @@ router = APIRouter()
 @router.post("/review", response_model=Review)
 def review_email(email: Email, service: EmailReviewService = Depends(get_email_review_service)) -> Review:
     try:
-        return service.review(email.body, email.source_type, email.source_message_id)
+        return service.review(
+            email.body, email.source_type, email.source_message_id, email.external_processing_consent
+        )
     except ReviewUnavailable:
         raise HTTPException(503, "Email review unavailable") from None

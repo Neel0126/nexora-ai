@@ -58,9 +58,10 @@ class LocalReviewTests(unittest.TestCase):
                 self.called = True
 
         provider = External()
-        with self.assertRaises(ReviewUnavailable):
-            EmailReviewService(provider).review("Please upload this.")
+        result = EmailReviewService(provider).review("Please upload this.")
         self.assertFalse(provider.called)
+        self.assertEqual(result.method, "local-rules")
+        self.assertEqual(result.fallback_reason, "consent_required")
 
     def test_provider_override_validation_and_grounding(self):
         class Stub:

@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { Mail, SquareCheckBig, CircleHelp, X } from "lucide-react";
+import { Mail, SquareCheckBig, CircleHelp, LogOut, X } from "lucide-react";
 import { EmailReviewPage } from "./pages/EmailReviewPage";
 import { TodayBriefingPage } from "./pages/TodayBriefingPage";
 import { APP_ROUTES, type AppRoute } from "./routes";
+import { SignInPage } from "./pages/SignInPage";
 import { AppStoreProvider, useAppStore } from "./store/appStore";
+import { AuthProvider, useAuth } from "./store/authStore";
 
 function AppShell() {
   const [route, setRoute] = useState<AppRoute>("review");
   const { tasks } = useAppStore();
+  const { user, status, signOut } = useAuth();
   const openTasks = tasks.filter(t => !t.completed).length;
   return (
     <>
@@ -30,8 +33,12 @@ function AppShell() {
           <div className="flex items-center gap-5 justify-self-end">
             <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
               <span className="size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-50" />
-              Local mode
+              {status?.mode === "local" ? "Local mode" : user?.email || user?.name}
             </span>
+            {status?.mode !== "local" && (
+              <button className="flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-red-600"
+                onClick={() => void signOut()}><LogOut size={15} /> Sign out</button>
+            )}
             <div className="h-5 border-l border-line" />
             <button popoverTarget="help" aria-label="Help" className="icon-button"><CircleHelp size={21} /></button>
             <div popover="auto" id="help" className="popover-box">
@@ -55,8 +62,15 @@ function AppShell() {
   );
 }
 
+function Gate() {
+  const { phase, user } = useAuth();
+  if (phase !== "signed-in" || !user) return <SignInPage />;
+  // Keyed by user so one account's tasks never linger in memory after switching accounts.
+  return <AppStoreProvider key={user.id}><AppShell /></AppStoreProvider>;
+}
+
 export function App() {
-  return <AppStoreProvider><AppShell /></AppStoreProvider>;
+  return <AuthProvider><Gate /></AuthProvider>;
 }
 
 export default App;

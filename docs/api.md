@@ -33,7 +33,8 @@ A successful review returns HTTP 200 and `Cache-Control: no-store`.
       "suggestion_id": "b0b3def89c69f780bb0ac1481d8c143277dd389ebec06ea2e4b663b4e47cf20f"
     }
   ],
-  "method": "local-rules"
+  "method": "local-rules",
+  "fallback_reason": null
 }
 ```
 
@@ -82,3 +83,16 @@ All API responses include `Cache-Control: no-store`. `GET /health` reports stora
 | 503 | Provider unavailable, invalid provider output or disconnected calendar |
 
 Avoid logging request bodies, provider output or personal task content. The default local server accepts the Vite origins on port 5173 and does not enable credentialed CORS.
+
+
+## Week 2 additions
+
+All routes below are under `/api/v1`. Only `/auth/*` and `/health` work without signing in.
+
+- `GET /auth/status` returns `mode` (`local`, `dev` or `google`), whether Google is configured and, in dev mode, the test users.
+- `GET /auth/session` returns `{authenticated, mode, user}` or 401.
+- `GET /auth/google/login` redirects to Google. `GET /auth/google/callback` completes sign-in and redirects to the app. Failures redirect with `?auth_error=<code>`.
+- `POST /auth/dev/login` with `{"email": "..."}` signs in an approved test user. Development only.
+- `POST /auth/logout` returns 204 and deletes the session.
+- `GET /inbox/messages` and `GET /inbox/messages/{id}` return synthetic messages with `source: "fixture"`.
+- `POST /emails/review` accepts an optional `external_processing_consent` (default `false`) and returns an extra `fallback_reason`: `null`, `consent_required` or `provider_failed`.

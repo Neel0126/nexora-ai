@@ -96,3 +96,10 @@ All routes below are under `/api/v1`. Only `/auth/*` and `/health` work without 
 - `POST /auth/logout` returns 204 and deletes the session.
 - `GET /inbox/messages` and `GET /inbox/messages/{id}` return synthetic messages with `source: "fixture"`.
 - `POST /emails/review` accepts an optional `external_processing_consent` (default `false`) and returns an extra `fallback_reason`: `null`, `consent_required` or `provider_failed`.
+
+## Week 3 additions
+
+- `GET /auth/gmail/status` (signed in) returns `{available, connected, scope}`. `available` is false outside Google sign-in or when token encryption is not configured.
+- `GET /auth/gmail/connect` (Google sign-in only) redirects to Google for `gmail.readonly`. The grant returns to the normal Google callback and is stored only if it belongs to the signed-in account.
+- `POST /auth/gmail/disconnect` deletes the stored token, then asks Google to revoke it. Returns `{connected: false, revoked: bool}`.
+- `GET /inbox/messages` and `/inbox/messages/{id}` return `source: "gmail"` for a connected user and `source: "fixture"` otherwise. Gmail permission that expired or was revoked returns 409 `gmail_reconnect_required`. A Gmail outage returns 502 `gmail_unavailable`.

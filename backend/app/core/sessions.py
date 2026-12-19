@@ -30,6 +30,8 @@ class PendingLogin:
     code_verifier: str
     nonce: str
     expires_at: datetime
+    purpose: str = "login"  # "login" or "gmail" (connect Gmail for an already signed-in user)
+    user_id: str | None = None
 
 
 def _now() -> datetime:
@@ -65,8 +67,9 @@ class SessionStore:
             with self._lock:
                 self._sessions.pop(session_id, None)
 
-    def start_login(self) -> PendingLogin:
+    def start_login(self, purpose: str = "login", user_id: str | None = None) -> PendingLogin:
         pending = PendingLogin(
+            purpose=purpose, user_id=user_id,
             state=secrets.token_urlsafe(32),
             code_verifier=secrets.token_urlsafe(64),
             nonce=secrets.token_urlsafe(24),

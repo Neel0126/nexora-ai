@@ -26,6 +26,12 @@ export interface AuthStatus {
   dev_test_users: string[];
 }
 
+export interface GmailStatus {
+  available: boolean;
+  connected: boolean;
+  scope: string;
+}
+
 export interface InboxSummary {
   id: string;
   sender: string;

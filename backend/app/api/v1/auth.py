@@ -6,6 +6,9 @@ GET  /auth/google/login      redirects to Google (AUTH_MODE=google)
 GET  /auth/google/callback   Google redirects here; creates the session
 POST /auth/dev/login         development only (AUTH_MODE=dev): sign in as a test user
 POST /auth/logout            deletes the session; always succeeds
+GET  /auth/gmail/status      protected: whether Gmail read-only can be and is connected
+GET  /auth/gmail/connect     protected: sends a signed-in Google user to Google to grant Gmail read-only
+POST /auth/gmail/disconnect  protected: deletes the stored token and asks Google to revoke it
 """
 
 from urllib.parse import urlencode
@@ -19,8 +22,10 @@ from app.core.dependencies import (
     CurrentIdentity, get_app_settings, get_current_identity, get_session_store, is_loopback,
 )
 from app.core.sessions import OAUTH_STATE_COOKIE, PENDING_LOGIN_MINUTES, SESSION_COOKIE, SessionStore
+from app.core.token_store import TokenStore
 from app.integrations.google_auth import (
-    GoogleAuthError, build_authorization_url, get_oauth_configuration_status, identity_from_id_token,
+    GMAIL_SCOPE, SIGN_IN_SCOPES, GoogleAuthError, build_authorization_url, get_oauth_configuration_status,
+    identity_from_id_token,
 )
 from app.schemas.email import StrictInput
 
@@ -30,6 +35,10 @@ AUTH_PATH = "/api/v1/auth"
 
 class DevLogin(StrictInput):
     email: str = Field(min_length=3, max_length=254)
+
+
+def get_tokens(request: Request) -> TokenStore:
+    return request.app.state.tokens
 
 
 def _user(identity: CurrentIdentity) -> dict[str, str]:
@@ -43,10 +52,12 @@ def _set_session_cookie(response: Response, session_id: str, settings: Settings)
     )
 
 
-def _frontend(settings: Settings, error: str | None = None) -> RedirectResponse:
+def _frontend(settings: Settings, error: str | None = None, gmail: str | None = None) -> RedirectResponse:
     url = settings.frontend_url.rstrip("/") + "/"
     if error:
         url += "?" + urlencode({"auth_error": error})
+    elif gmail:
+        url += "?" + urlencode({"gmail": gmail})
     response = RedirectResponse(url, status_code=303)
     response.delete_cookie(OAUTH_STATE_COOKIE, path=AUTH_PATH)
     return response
@@ -111,13 +122,85 @@ def google_callback(
         identity = identity_from_id_token(str(tokens.get("id_token", "")), settings, pending.nonce)
     except GoogleAuthError as exc:
         return _frontend(settings, str(exc))
+    if pending.purpose == "gmail":
+        return _finish_gmail_connect(request, settings, sessions, pending.user_id, identity, tokens)
     if identity.email not in settings.allowed_test_users:
         return _frontend(settings, "not_allowed")
-    # Tokens are discarded here. Gmail access arrives in Week 3 with encrypted storage.
+    # Sign-in tokens are discarded. Gmail access is a separate, explicit step (/gmail/connect).
     session = sessions.create("google:" + identity.subject, identity.email, identity.name, "google")
     response = _frontend(settings)
     _set_session_cookie(response, session.id, settings)
     return response
+
+
+def _finish_gmail_connect(request, settings, sessions, expected_user, identity, tokens):
+    """The Gmail grant must belong to the account that is signed in right now."""
+    session = sessions.get(request.cookies.get(SESSION_COOKIE))
+    if session is None or session.user_id != expected_user:
+        return _frontend(settings, "invalid_state")
+    if "google:" + identity.subject != session.user_id:
+        return _frontend(settings, "gmail_wrong_account")
+    if GMAIL_SCOPE not in str(tokens.get("scope", "")).split():
+        return _frontend(settings, "gmail_scope_missing")
+    refresh = tokens.get("refresh_token")
+    store: TokenStore = request.app.state.tokens
+    if not refresh or not store.available:
+        return _frontend(settings, "gmail_no_refresh")
+    store.save(session.user_id, str(refresh), str(tokens.get("scope", "")))
+    return _frontend(settings, gmail="connected")
+
+
+@router.get("/gmail/status")
+def gmail_status(
+    identity: CurrentIdentity = Depends(get_current_identity), tokens: TokenStore = Depends(get_tokens),
+) -> dict[str, object]:
+    google = identity.auth_mode == "google"
+    return {
+        "available": google and tokens.available,
+        "connected": google and tokens.available and tokens.has(identity.user_id),
+        "scope": "gmail.readonly",
+    }
+
+
+@router.get("/gmail/connect")
+def gmail_connect(
+    identity: CurrentIdentity = Depends(get_current_identity),
+    settings: Settings = Depends(get_app_settings),
+    sessions: SessionStore = Depends(get_session_store),
+    tokens: TokenStore = Depends(get_tokens),
+):
+    if identity.auth_mode != "google":
+        raise HTTPException(404, "Not found")
+    if not (settings.google_client_id and settings.google_client_secret) or not tokens.available:
+        return _frontend(settings, "gmail_not_configured")
+    pending = sessions.start_login(purpose="gmail", user_id=identity.user_id)
+    response = RedirectResponse(
+        build_authorization_url(
+            settings, pending.state, pending.code_verifier, pending.nonce,
+            scopes=(*SIGN_IN_SCOPES, GMAIL_SCOPE),
+            extra={"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true",
+                   "login_hint": identity.email},
+        ),
+        status_code=303,
+    )
+    response.set_cookie(
+        OAUTH_STATE_COOKIE, pending.state, max_age=PENDING_LOGIN_MINUTES * 60,
+        httponly=True, secure=settings.secure_cookies, samesite="lax", path=AUTH_PATH,
+    )
+    return response
+
+
+@router.post("/gmail/disconnect")
+def gmail_disconnect(
+    request: Request,
+    identity: CurrentIdentity = Depends(get_current_identity),
+    tokens: TokenStore = Depends(get_tokens),
+) -> dict[str, object]:
+    """Always removes the local token first, so access ends even if Google cannot be reached."""
+    stored = tokens.get(identity.user_id)
+    tokens.delete(identity.user_id)
+    revoked = bool(stored) and request.app.state.google_oauth.revoke(stored.refresh_token)
+    return {"connected": False, "revoked": revoked}
 
 
 @router.post("/dev/login")

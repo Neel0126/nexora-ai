@@ -4,6 +4,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from cryptography.fernet import Fernet
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -12,6 +13,7 @@ from app.api.v1.emails import review_email
 from app.core.config import Settings
 from app.core.dependencies import get_current_user
 from app.core.sessions import SessionStore
+from app.core.token_store import TokenStore
 from app.database.mongodb import get_database_status
 from app.integrations.fake_inbox import FakeInbox
 from app.integrations.google_auth import GoogleOAuthClient
@@ -35,6 +37,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.sessions = SessionStore(settings.session_ttl_hours)
     application.state.google_oauth = GoogleOAuthClient()
     application.state.inbox = FakeInbox()
+    key = settings.token_encryption_key or (Fernet.generate_key().decode() if settings.is_development else "")
+    application.state.tokens = TokenStore(key)
+    application.state.gmail_transport = None  # tests inject an httpx transport
 
     application.add_middleware(
         CORSMiddleware,

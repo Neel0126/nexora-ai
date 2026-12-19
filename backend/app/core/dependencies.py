@@ -20,6 +20,7 @@ from app.ai.providers.local import LocalProvider
 from app.core.config import Settings
 from app.core.sessions import SESSION_COOKIE, Session, SessionStore
 from app.integrations.fake_inbox import FakeInbox
+from app.integrations.gmail import GmailInbox
 from app.repositories.task_repository import TaskRepository
 from app.services.briefing_service import BriefingService
 from app.services.email_service import EmailReviewService
@@ -78,7 +79,15 @@ def get_task_repository(request: Request) -> TaskRepository:
     return request.app.state.tasks
 
 
-def get_inbox(request: Request) -> FakeInbox:
+def get_inbox(
+    request: Request, identity: CurrentIdentity = Depends(get_current_identity),
+    settings: Settings = Depends(get_app_settings),
+) -> FakeInbox | GmailInbox:
+    """Real Gmail for a Google user who connected it. Everyone else gets labelled fixtures."""
+    tokens = request.app.state.tokens
+    if identity.auth_mode == "google" and tokens.available and tokens.has(identity.user_id):
+        return GmailInbox(settings, request.app.state.google_oauth, tokens, identity.user_id,
+                          request.app.state.gmail_transport)
     return request.app.state.inbox
 
 

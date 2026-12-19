@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiClient, onUnauthorized } from "../services/api";
 import type { AuthStatus, AuthUser } from "../types";
 
@@ -24,13 +24,22 @@ export const AUTH_ERRORS: Record<string, string> = {
   invalid_token: "Google sign-in could not be verified. Try again.",
   token_exchange_failed: "Google sign-in failed. Try again.",
   not_configured: "Google sign-in is not set up on this server yet.",
+  gmail_not_configured: "Gmail connection is not set up on this server yet.",
+  gmail_wrong_account: "That Google account is not the one you are signed in with. Gmail was not connected.",
+  gmail_scope_missing: "Gmail read-only permission was not granted, so Gmail was not connected.",
+  gmail_no_refresh: "Google did not return long-term access. Try Connect Gmail again.",
 };
 
 /** Reads and clears ?auth_error= left by the Google callback redirect. */
 function takeCallbackError(): string | null {
   const url = new URL(window.location.href);
   const code = url.searchParams.get("auth_error");
-  if (!code) return null;
+  const hadGmail = url.searchParams.has("gmail");
+  url.searchParams.delete("gmail");
+  if (!code) {
+    if (hadGmail) window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    return null;
+  }
   url.searchParams.delete("auth_error");
   window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   return AUTH_ERRORS[code] ?? "Sign-in failed. Try again.";
@@ -42,10 +51,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Read once: StrictMode runs the effect twice and the URL parameter is removed on first read.
+  const callbackError = useRef<string | null | undefined>(undefined);
+  if (callbackError.current === undefined) callbackError.current = takeCallbackError();
 
   useEffect(() => {
     const controller = new AbortController();
-    const callbackError = takeCallbackError();
     setPhase("loading");
     (async () => {
       try {
@@ -55,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (controller.signal.aborted) return;
         setStatus(nextStatus);
         setUser(nextUser);
-        setError(callbackError);
+        setError(callbackError.current ?? null);
         setPhase(nextUser ? "signed-in" : "signed-out");
       } catch (err) {
         if (controller.signal.aborted) return;

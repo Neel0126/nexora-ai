@@ -1,8 +1,9 @@
 """Google sign-in with OpenID Connect, PKCE, state and nonce.
 
-Week 2 asks only for identity scopes. Gmail and Calendar read-only scopes are
-requested later (Weeks 3 and 6), when their encrypted token storage exists.
-No Google access or refresh token is stored in Week 2.
+Sign-in asks only for identity scopes. Gmail read-only is requested separately, when the
+signed-in user chooses Connect Gmail, and its refresh token is stored encrypted
+(app.core.token_store). Calendar read-only arrives in Week 6. Send and write scopes are
+never requested.
 """
 
 import base64
@@ -18,6 +19,8 @@ from app.core.config import Settings
 
 AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
+REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke"
+GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 GOOGLE_ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
 SIGN_IN_SCOPES = ("openid", "email", "profile")
 # Requested in later weeks with incremental authorization. Never send or modify scopes.
@@ -52,18 +55,22 @@ def pkce_challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
-def build_authorization_url(settings: Settings, state: str, code_verifier: str, nonce: str) -> str:
+def build_authorization_url(
+    settings: Settings, state: str, code_verifier: str, nonce: str,
+    scopes: tuple[str, ...] = SIGN_IN_SCOPES, extra: dict[str, str] | None = None,
+) -> str:
     query = {
         "client_id": settings.google_client_id,
         "redirect_uri": settings.google_redirect_uri,
         "response_type": "code",
-        "scope": " ".join(SIGN_IN_SCOPES),
+        "scope": " ".join(scopes),
         "state": state,
         "nonce": nonce,
         "code_challenge": pkce_challenge(code_verifier),
         "code_challenge_method": "S256",
         "prompt": "select_account",
     }
+    query.update(extra or {})
     return AUTH_ENDPOINT + "?" + urlencode(query)
 
 
@@ -108,7 +115,7 @@ class GoogleOAuthClient:
     """Exchanges an authorization code. Replace in tests through app.state.google_oauth."""
 
     def __init__(self, transport: httpx.BaseTransport | None = None) -> None:
-        self._transport = transport
+        self.transport = transport
 
     def exchange_code(self, settings: Settings, code: str, code_verifier: str) -> dict:
         data = {
@@ -120,9 +127,41 @@ class GoogleOAuthClient:
             "code_verifier": code_verifier,
         }
         try:
-            with httpx.Client(transport=self._transport, timeout=10) as client:
+            with httpx.Client(transport=self.transport, timeout=10) as client:
                 response = client.post(TOKEN_ENDPOINT, data=data)
             response.raise_for_status()
             return response.json()
         except Exception:
             raise GoogleAuthError("token_exchange_failed") from None
+
+    def refresh_access_token(self, settings: Settings, refresh_token: str) -> dict:
+        """Returns {access_token, expires_in}. ``invalid_grant`` means the user must reconnect."""
+        data = {
+            "refresh_token": refresh_token,
+            "client_id": settings.google_client_id,
+            "client_secret": settings.google_client_secret,
+            "grant_type": "refresh_token",
+        }
+        try:
+            with httpx.Client(transport=self.transport, timeout=10) as client:
+                response = client.post(TOKEN_ENDPOINT, data=data)
+        except Exception:
+            raise GoogleAuthError("token_exchange_failed") from None
+        if response.status_code in (400, 401):
+            raise GoogleAuthError("invalid_grant")
+        try:
+            response.raise_for_status()
+            result = response.json()
+            if not result.get("access_token"):
+                raise ValueError
+            return result
+        except Exception:
+            raise GoogleAuthError("token_exchange_failed") from None
+
+    def revoke(self, token: str) -> bool:
+        """Ask Google to invalidate the token. False when Google could not be reached or refused."""
+        try:
+            with httpx.Client(transport=self.transport, timeout=10) as client:
+                return client.post(REVOKE_ENDPOINT, data={"token": token}).status_code == 200
+        except Exception:
+            return False

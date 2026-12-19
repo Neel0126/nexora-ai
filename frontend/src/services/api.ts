@@ -1,4 +1,4 @@
-import type { AuthStatus, AuthUser, DailyBriefing, EmailReview, InboxMessage, InboxSummary, Suggestion, TaskItem } from "../types";
+import type { AuthStatus, AuthUser, DailyBriefing, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskItem } from "../types";
 
 const API_BASE = "/api/v1";
 
@@ -9,6 +9,13 @@ const unauthorizedListeners = new Set<Listener>();
 export function onUnauthorized(listener: Listener): () => void {
   unauthorizedListeners.add(listener);
   return () => { unauthorizedListeners.delete(listener); };
+}
+
+/** Gmail permission expired or was revoked. The UI shows a Reconnect action. */
+export class GmailReconnectError extends Error {
+  constructor() {
+    super("Gmail permission has expired. Reconnect Gmail to continue.");
+  }
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -31,6 +38,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (response.status === 401) throw new Error("Not signed in.");
   if (response.status === 403) throw new Error("That account is not allowed to use this test build.");
+  if (response.status === 409) {
+    const detail = await response.json().then(body => body?.detail, () => null);
+    if (detail === "gmail_reconnect_required") throw new GmailReconnectError();
+  }
+  if (response.status === 502) throw new Error("Gmail is unavailable right now. Try again in a moment.");
   if (response.status === 422) throw new Error("Check the input and try again.");
   if (!response.ok) throw new Error("The local API is unavailable. Try again.");
   try {
@@ -60,6 +72,12 @@ export const apiClient = {
   async logout(): Promise<void> {
     // Sign-out succeeds even if the session is already gone, so a network error is the only failure.
     await fetch(API_BASE + "/auth/logout", { method: "POST", cache: "no-store" });
+  },
+  getGmailStatus(signal?: AbortSignal) {
+    return request<GmailStatus>("/auth/gmail/status", { signal });
+  },
+  disconnectGmail() {
+    return request<{ connected: boolean; revoked: boolean }>("/auth/gmail/disconnect", { method: "POST" });
   },
   listInbox(signal?: AbortSignal) {
     return request<InboxSummary[]>("/inbox/messages", { signal });

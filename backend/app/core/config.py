@@ -48,6 +48,11 @@ class Settings:
         "GOOGLE_REDIRECT_URI", "http://127.0.0.1:5173/api/v1/auth/google/callback"
     )
 
+    # Gmail read-only access. Refresh tokens are encrypted with this Fernet key before storage.
+    # Generate one with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # In development a throwaway key is used when this is empty (tokens are in memory anyway).
+    token_encryption_key: str = _env("TOKEN_ENCRYPTION_KEY")
+
     # AI review. Keys stay on the server and are never returned or logged.
     review_provider_setting: str = _env("REVIEW_PROVIDER", "local")
     gemini_api_key: str = _env("GEMINI_API_KEY")

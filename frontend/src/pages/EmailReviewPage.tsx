@@ -3,7 +3,8 @@ import { ChevronDown, FileText, ListChecks, LoaderCircle, LockKeyhole, Mail, Spa
 import { SuggestionList } from "../components/SuggestionList";
 import { useEmailReview } from "../hooks/useEmailReview";
 import examples from "../examples.json";
-import { apiClient } from "../services/api";
+import { GmailPanel } from "../components/GmailPanel";
+import { GmailReconnectError, apiClient } from "../services/api";
 import type { InboxSummary } from "../types";
 
 export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
@@ -15,15 +16,26 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
   const { review, loading, error, analyze, reset } = useEmailReview(examples[0].body);
   const [inbox, setInbox] = useState<InboxSummary[]>([]);
   const [inboxError, setInboxError] = useState<string | null>(null);
+  const [needsReconnect, setNeedsReconnect] = useState(false);
+  const [inboxVersion, setInboxVersion] = useState(0);
+  const gmailInbox = inbox[0]?.source === "gmail";
+  const inboxLabel = gmailInbox ? "Gmail inbox" : "Sample inbox";
   const sample = examples.some(example => example.body === body);
   const count = Array.from(body).length;
   const tooLong = count > 20000;
 
   useEffect(() => {
     const controller = new AbortController();
-    apiClient.listInbox(controller.signal).then(setInbox).catch(() => {});
+    apiClient.listInbox(controller.signal)
+      .then(items => { setInbox(items); setNeedsReconnect(false); })
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        setInbox([]);
+        if (err instanceof GmailReconnectError) setNeedsReconnect(true);
+        else setInboxError(err instanceof Error ? err.message : "Could not load the inbox.");
+      });
     return () => controller.abort();
-  }, []);
+  }, [inboxVersion]);
 
   async function openInboxMessage(id: string) {
     setInboxError(null);
@@ -34,6 +46,7 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
       setBody(message.body);
       void analyze(message.body, message.id, "email");
     } catch (err) {
+      if (err instanceof GmailReconnectError) setNeedsReconnect(true);
       setInboxError(err instanceof Error ? err.message : "Could not open that message.");
     }
   }
@@ -60,6 +73,7 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
         </div>
         <img src="/flight.svg" className="hidden sm:block w-[260px] mr-4" alt="" />
       </div>
+      <GmailPanel needsReconnect={needsReconnect} onChange={() => { setInboxError(null); setInboxVersion(n => n + 1); }} />
       <div className="grid gap-4 min-[740px]:grid-cols-2 lg:gap-6">
         <section className="panel flex flex-col">
           <div className="panel-heading">
@@ -80,8 +94,8 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
             </label>
             {inbox.length > 0 && (
               <label className="examples">
-                <Mail size={15} /> Sample inbox <ChevronDown size={14} />
-                <select aria-label="Open a sample inbox message" value="" disabled={saving}
+                <Mail size={15} /> {inboxLabel} <ChevronDown size={14} />
+                <select aria-label={"Open a message from the " + inboxLabel.toLowerCase()} value="" disabled={saving}
                   onChange={event => void openInboxMessage(event.target.value)}>
                   <option value="" disabled>Choose a message</option>
                   {inbox.map(item => <option value={item.id} key={item.id}>{item.subject}</option>)}

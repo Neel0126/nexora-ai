@@ -56,3 +56,30 @@ test("inbox messages are requested by encoded id and reviewed as email", async t
   assert.equal(urls[0][0], "/api/v1/inbox/messages/a%2Fb");
   assert.deepEqual(JSON.parse(urls[1][1]), { body: "Hi", source_message_id: "fx-1", source_type: "email" });
 });
+
+test("a 409 gmail_reconnect_required becomes a reconnect error, other 409s do not", async t => {
+  const { GmailReconnectError } = await import("../src/services/api.ts");
+  t.mock.method(globalThis, "fetch", async () => json({ detail: "gmail_reconnect_required" }, 409));
+  await assert.rejects(apiClient.listInbox(), GmailReconnectError);
+  t.mock.method(globalThis, "fetch", async () => json({ detail: "something else" }, 409));
+  await assert.rejects(apiClient.listInbox(), err => !(err instanceof GmailReconnectError) && /unavailable/.test(err.message));
+});
+
+test("a Gmail outage shows a plain message and no server text", async t => {
+  t.mock.method(globalThis, "fetch", async () => json({ detail: "gmail_unavailable token=abc" }, 502));
+  await assert.rejects(apiClient.listInbox(), err => /Gmail is unavailable/.test(err.message) && !/token/.test(err.message));
+});
+
+test("Gmail status is read and disconnect is a POST with no body", async t => {
+  let request;
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    request = { url, ...init };
+    return json(url.endsWith("status") ? { available: true, connected: true, scope: "gmail.readonly" } : { connected: false, revoked: true });
+  });
+  assert.equal((await apiClient.getGmailStatus()).connected, true);
+  assert.equal(request.url, "/api/v1/auth/gmail/status");
+  assert.deepEqual(await apiClient.disconnectGmail(), { connected: false, revoked: true });
+  assert.equal(request.url, "/api/v1/auth/gmail/disconnect");
+  assert.equal(request.method, "POST");
+  assert.equal(request.body, undefined);
+});

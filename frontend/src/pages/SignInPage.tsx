@@ -14,6 +14,7 @@ export function SignInPage() {
         {phase === "signed-out" && status?.mode === "google" && (
           <>
             <a className="primary w-full" href="/api/v1/auth/google/login"><LogIn size={18} /> Continue with Google</a>
+            <p className="text-[13px] text-muted">This is a test build. Only approved test accounts can sign in. If Google says "Access blocked", ask the developer to add your account as a test user.</p>
             <p className="text-[13px] text-muted">Nexora only asks for your name and email now. It does not read email until you connect Gmail, and it never sends mail.</p>
           </>
         )}

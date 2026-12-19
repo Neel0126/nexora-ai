@@ -81,6 +81,7 @@ def create_app(settings: Settings | None = None, check_production: bool | None =
     @application.middleware("http")
     async def protect_data(request: Request, call_next):
         started, request_id = time.monotonic(), uuid.uuid4().hex[:16]  # never trust a client-chosen id
+        failure = None
         path = request.url.path
         origin = request.headers.get("origin")
         who = client_address(request.client.host if request.client else None,
@@ -93,10 +94,12 @@ def create_app(settings: Settings | None = None, check_production: bool | None =
         else:
             try:
                 response = await call_next(request)
-            except PyMongoError:
+            except PyMongoError as exc:
+                failure = type(exc).__name__
                 # The database went away. Say so plainly, without driver text, so the UI can offer a retry.
                 response = JSONResponse({"detail": "storage_unavailable"}, status_code=503)
-            except Exception:
+            except Exception as exc:
+                failure = type(exc).__name__
                 # Do not forward exceptions containing untrusted email or provider text.
                 response = JSONResponse({"detail": "Request failed"}, status_code=500)
         if path.startswith("/assets/") and response.status_code == 200:
@@ -111,7 +114,7 @@ def create_app(settings: Settings | None = None, check_production: bool | None =
             response.headers["Content-Security-Policy"] = CSP
         if settings.secure_cookies:
             response.headers["Strict-Transport-Security"] = "max-age=31536000"
-        logs.request_line(request_id, request.method, path, response.status_code, started)
+        logs.request_line(request_id, request.method, path, response.status_code, started, failure)
         return response
 
     @application.exception_handler(RequestValidationError)

@@ -17,10 +17,10 @@ function AppShell() {
   const openTasks = tasks.filter(t => !t.completed).length;
   return (
     <>
-      <header className="bg-white border-b border-line">
+      <header className="bg-card border-b border-line">
         <div className="container-width topbar">
-          <div className="flex items-center gap-2.5 text-[23px] font-bold tracking-tight">
-            <img src="/nexora.svg" width="34" height="34" alt="" />
+          <div className="flex items-center gap-2.5 text-[24px] font-medium tracking-tight font-serif">
+            <img src="/nexora.svg" width="30" height="30" alt="" />
             Nexora
           </div>
           <nav className="flex h-full gap-7" aria-label="Workspace">
@@ -33,13 +33,13 @@ function AppShell() {
               </button>
             ))}
           </nav>
-          <div className="flex items-center gap-5 justify-self-end">
-            <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
-              <span className="size-2 rounded-full bg-emerald-500 ring-4 ring-emerald-50" />
-              {status?.mode === "local" ? "Local mode" : user?.email || user?.name}
+          <div className="flex items-center gap-5 max-[700px]:gap-3 justify-self-end">
+            <span className="flex items-center gap-2 text-[13px] font-medium text-muted max-w-[210px] truncate whitespace-nowrap">
+              <span className="size-2 rounded-full bg-sage ring-4 ring-[#e6efe8]" />
+              <span className="truncate max-[700px]:hidden">{status?.mode === "local" ? "Local mode" : user?.email || user?.name}</span>
             </span>
             {status?.mode !== "local" && (
-              <button className="flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-red-600"
+              <button className="flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-red-700 whitespace-nowrap"
                 onClick={() => void signOut()}><LogOut size={15} /> Sign out</button>
             )}
             <div className="h-5 border-l border-line" />

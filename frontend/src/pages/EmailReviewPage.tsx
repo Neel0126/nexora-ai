@@ -86,9 +86,8 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }:
       <div className="intro">
         <div>
           <h1>Email review</h1>
-          <p>Turn requests in your email into actionable tasks.</p>
+          <p>Paste an email or open one from your inbox. Nexora suggests tasks and you decide which to keep.</p>
         </div>
-        <img src="/flight.svg" className="hidden sm:block w-[260px] mr-4" alt="" />
       </div>
       <GmailPanel needsReconnect={needsReconnect} onChange={() => { setInboxError(null); setInboxVersion(n => n + 1); }} />
       <div className="grid gap-4 min-[740px]:grid-cols-2 lg:gap-6">

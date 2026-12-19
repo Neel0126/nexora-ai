@@ -1,6 +1,15 @@
-import type { DailyBriefing, EmailReview, Suggestion, TaskItem } from "../types";
+import type { AuthStatus, AuthUser, DailyBriefing, EmailReview, InboxMessage, InboxSummary, Suggestion, TaskItem } from "../types";
 
 const API_BASE = "/api/v1";
+
+type Listener = () => void;
+const unauthorizedListeners = new Set<Listener>();
+
+/** Called when a protected request returns 401, so the app can return to sign-in. */
+export function onUnauthorized(listener: Listener): () => void {
+  unauthorizedListeners.add(listener);
+  return () => { unauthorizedListeners.delete(listener); };
+}
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const timeout = AbortSignal.timeout(15000);
@@ -16,7 +25,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch {
     throw new Error(timeout.aborted ? "Request timed out. Try again." : "Cannot reach the local API. Check both servers and retry.");
   }
-  if (response.status === 401) throw new Error("Sign-in is unavailable. Use the local development server.");
+  if (response.status === 401 && !path.startsWith("/auth/")) {
+    unauthorizedListeners.forEach(listener => listener());
+    throw new Error("Your session ended. Sign in again.");
+  }
+  if (response.status === 401) throw new Error("Not signed in.");
+  if (response.status === 403) throw new Error("That account is not allowed to use this test build.");
   if (response.status === 422) throw new Error("Check the input and try again.");
   if (!response.ok) throw new Error("The local API is unavailable. Try again.");
   try {
@@ -27,11 +41,39 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const apiClient = {
-  async reviewEmail(body: string, signal: AbortSignal, sourceMessageId?: string): Promise<EmailReview> {
+  getAuthStatus(signal?: AbortSignal) {
+    return request<AuthStatus>("/auth/status", { signal });
+  },
+  /** Resolves to null when nobody is signed in. */
+  async getSession(signal?: AbortSignal): Promise<AuthUser | null> {
+    try {
+      const result = await request<{ user: AuthUser }>("/auth/session", { signal });
+      return result?.user?.id ? result.user : null;
+    } catch (err) {
+      if (err instanceof Error && err.message === "Not signed in.") return null;
+      throw err;
+    }
+  },
+  async devLogin(email: string): Promise<AuthUser> {
+    return (await request<{ user: AuthUser }>("/auth/dev/login", { method: "POST", body: JSON.stringify({ email }) })).user;
+  },
+  async logout(): Promise<void> {
+    // Sign-out succeeds even if the session is already gone, so a network error is the only failure.
+    await fetch(API_BASE + "/auth/logout", { method: "POST", cache: "no-store" });
+  },
+  listInbox(signal?: AbortSignal) {
+    return request<InboxSummary[]>("/inbox/messages", { signal });
+  },
+  getInboxMessage(id: string, signal?: AbortSignal) {
+    return request<InboxMessage>("/inbox/messages/" + encodeURIComponent(id), { signal });
+  },
+  async reviewEmail(
+    body: string, signal: AbortSignal, sourceMessageId?: string, sourceType?: "email",
+  ): Promise<EmailReview> {
     const result = await request<EmailReview>("/emails/review", {
       signal,
       method: "POST",
-      body: JSON.stringify({ body, source_message_id: sourceMessageId }),
+      body: JSON.stringify({ body, source_message_id: sourceMessageId, source_type: sourceType }),
     });
     if (!Array.isArray(result?.suggestions) || typeof result.summary !== "string" ||
         result.suggestions.some(item => !item?.suggestion_id || !item.source_message_id ||

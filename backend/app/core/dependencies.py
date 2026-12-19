@@ -1,28 +1,74 @@
-"""HTTP composition root. Only development loopback requests receive a local identity."""
+"""HTTP composition root.
 
+How the backend obtains the signed-in user ID:
+- AUTH_MODE=google: the HttpOnly ``nexora_session`` cookie names a server-side session
+  created after Google sign-in. The user ID is ``google:<sub>``.
+- AUTH_MODE=dev (development only): the same session cookie, created by the dev login
+  for an allowlisted test email. The user ID is ``dev:<email>``.
+- AUTH_MODE=local (development default): loopback requests share ``local-user``.
+Email text, model output and client-supplied IDs never choose the user.
+"""
+
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
 
 from app.ai.providers.base import AIProvider
+from app.ai.providers.gemini import GeminiProvider
 from app.ai.providers.local import LocalProvider
 from app.core.config import Settings
+from app.core.sessions import SESSION_COOKIE, Session, SessionStore
+from app.integrations.fake_inbox import FakeInbox
 from app.repositories.task_repository import TaskRepository
 from app.services.briefing_service import BriefingService
 from app.services.email_service import EmailReviewService
 from app.services.task_service import TaskService
+
+LOOPBACK = {"127.0.0.1", "::1", "testclient"}
+LOCAL_USER = "local-user"
+
+
+@dataclass(frozen=True)
+class CurrentIdentity:
+    user_id: str
+    email: str
+    name: str
+    auth_mode: str
 
 
 def get_app_settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
-def get_current_user(request: Request, settings: Settings = Depends(get_app_settings)) -> str:
-    if settings.environment != "development" or not request.client:
+def get_session_store(request: Request) -> SessionStore:
+    return request.app.state.sessions
+
+
+def is_loopback(request: Request) -> bool:
+    return bool(request.client) and request.client.host in LOOPBACK
+
+
+def get_current_identity(
+    request: Request,
+    settings: Settings = Depends(get_app_settings),
+    sessions: SessionStore = Depends(get_session_store),
+) -> CurrentIdentity:
+    mode = settings.auth_mode
+    if mode == "local":
+        if not settings.is_development or not is_loopback(request):
+            raise HTTPException(401, "Authentication required")
+        return CurrentIdentity(LOCAL_USER, "", "Local user", mode)
+    if mode == "dev" and not is_loopback(request):
         raise HTTPException(401, "Authentication required")
-    if request.client.host not in {"127.0.0.1", "::1", "testclient"}:
+    session: Session | None = sessions.get(request.cookies.get(SESSION_COOKIE))
+    if session is None or session.provider != mode:
         raise HTTPException(401, "Authentication required")
-    return "local-user"
+    return CurrentIdentity(session.user_id, session.email, session.name, mode)
+
+
+def get_current_user(identity: CurrentIdentity = Depends(get_current_identity)) -> str:
+    return identity.user_id
 
 
 CurrentUser = Annotated[str, Depends(get_current_user)]
@@ -32,7 +78,13 @@ def get_task_repository(request: Request) -> TaskRepository:
     return request.app.state.tasks
 
 
-def get_review_provider() -> AIProvider:
+def get_inbox(request: Request) -> FakeInbox:
+    return request.app.state.inbox
+
+
+def get_review_provider(settings: Settings = Depends(get_app_settings)) -> AIProvider:
+    if settings.review_provider == "gemini" and settings.gemini_api_key:
+        return GeminiProvider(settings)
     return LocalProvider()
 
 

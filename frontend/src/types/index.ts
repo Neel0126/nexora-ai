@@ -11,6 +11,32 @@ export interface EmailReview {
   summary: string;
   suggestions: Suggestion[];
   method: string;
+  fallback_reason?: "consent_required" | "provider_failed" | null;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface AuthStatus {
+  mode: "local" | "dev" | "google";
+  google_oauth: { configured: boolean };
+  dev_test_users: string[];
+}
+
+export interface InboxSummary {
+  id: string;
+  sender: string;
+  subject: string;
+  snippet: string;
+  received_at: string;
+  source: string;
+}
+
+export interface InboxMessage extends InboxSummary {
+  body: string;
 }
 
 export interface TaskItem {

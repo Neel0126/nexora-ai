@@ -4,7 +4,7 @@ Paste an English email, select **Analyze email**, then review the suggested task
 
 Week 1 runs locally with React, TypeScript, Tailwind CSS and FastAPI. It uses English extraction rules and requires no email account, database server or AI key. Use sample data. The local server has one shared user, and restarting it clears saved tasks and their source sentences.
 
-[Week 1 audit](docs/week-1-audit.md) · [Architecture and wireframe](docs/architecture.md) · [API contract](docs/api.md) · [Database schema](docs/database.md) · [Sample emails](frontend/src/examples.json)
+[Week 1 audit](docs/week-1-audit.md) · [Week 2 notes](docs/week-2.md) · [Architecture and wireframe](docs/architecture.md) · [API contract](docs/api.md) · [Database schema](docs/database.md) · [Sample emails](frontend/src/examples.json)
 
 ## Project Structure
 
@@ -49,6 +49,10 @@ npm run dev -- --host 127.0.0.1
 ```
 
 Open [Nexora](http://127.0.0.1:5173). Vite proxies `/api` and `/health` requests to port 8000. Use `npm run build` to type-check and build the frontend. If PowerShell blocks npm scripts, use `npm.cmd` in place of `npm`.
+
+## Sign-in (Week 2)
+
+By default in development the API shares one loopback user, as in Week 1. To try sign-in with synthetic test users, start the backend with `AUTH_MODE=dev` and choose `test1@nexora.test` in the app. Google sign-in and the Gemini comparison are described in [Week 2 notes](docs/week-2.md). Run `python -m eval.compare` in `backend` for the labelled-email baseline.
 
 ## Check the flow
 

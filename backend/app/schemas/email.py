@@ -16,6 +16,7 @@ Sentence = Annotated[str, Field(min_length=1, max_length=MAX_BODY)]
 Deadline = Annotated[str, Field(min_length=1, max_length=120)]
 SourceId = Annotated[str, Field(min_length=1, max_length=160, pattern=r"^[a-zA-Z0-9._:@+-]+$")]
 EmailSource = Literal["paste", "email"]
+FallbackReason = Literal["consent_required", "provider_failed"]
 
 
 class StrictInput(BaseModel):
@@ -26,6 +27,8 @@ class Email(StrictInput):
     body: Sentence = Field(examples=[EXAMPLE])
     source_type: EmailSource = "paste"
     source_message_id: SourceId | None = None
+    # Week 5 adds the consent screen. Until the user agrees, review stays local.
+    external_processing_consent: bool = False
 
 
 class Candidate(StrictInput):
@@ -51,3 +54,5 @@ class Review(StrictInput):
     summary: str = Field(max_length=400)
     suggestions: list[Suggestion] = Field(max_length=MAX_SUGGESTIONS)
     method: SourceId
+    # Set when an external provider was configured but local rules produced this review.
+    fallback_reason: FallbackReason | None = None

@@ -7,11 +7,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api.v1 import api_router
+from app.api.v1 import api_router, public_router
 from app.api.v1.emails import review_email
 from app.core.config import Settings
 from app.core.dependencies import get_current_user
+from app.core.sessions import SessionStore
 from app.database.mongodb import get_database_status
+from app.integrations.fake_inbox import FakeInbox
+from app.integrations.google_auth import GoogleOAuthClient
 from app.repositories.task_repository import InMemoryTaskRepository
 from app.schemas.email import Review
 
@@ -29,11 +32,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.settings = settings
     application.state.tasks = InMemoryTaskRepository()
+    application.state.sessions = SessionStore(settings.session_ttl_hours)
+    application.state.google_oauth = GoogleOAuthClient()
+    application.state.inbox = FakeInbox()
 
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_credentials=True,
         allow_headers=["Content-Type"],
     )
     application.add_middleware(
@@ -60,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Pydantic errors normally include the original input and arbitrary extra keys.
         return JSONResponse({"detail": "Invalid request"}, status_code=422)
 
+    application.include_router(public_router, prefix=settings.api_v1_prefix)
     protected = [Depends(get_current_user)]
     application.include_router(api_router, prefix=settings.api_v1_prefix, dependencies=protected)
     application.add_api_route(

@@ -1,8 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, FileText, ListChecks, LoaderCircle, LockKeyhole, Mail, Sparkles, Trash2 } from "lucide-react";
 import { SuggestionList } from "../components/SuggestionList";
 import { useEmailReview } from "../hooks/useEmailReview";
 import examples from "../examples.json";
+import { apiClient } from "../services/api";
+import type { InboxSummary } from "../types";
 
 export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
   const [body, setBody] = useState(examples[0].body);
@@ -11,9 +13,30 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
   const editor = useRef<HTMLTextAreaElement>(null);
   const results = useRef<HTMLElement>(null);
   const { review, loading, error, analyze, reset } = useEmailReview(examples[0].body);
+  const [inbox, setInbox] = useState<InboxSummary[]>([]);
+  const [inboxError, setInboxError] = useState<string | null>(null);
   const sample = examples.some(example => example.body === body);
   const count = Array.from(body).length;
   const tooLong = count > 20000;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiClient.listInbox(controller.signal).then(setInbox).catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  async function openInboxMessage(id: string) {
+    setInboxError(null);
+    try {
+      const message = await apiClient.getInboxMessage(id);
+      reset();
+      messageId.current = message.id;
+      setBody(message.body);
+      void analyze(message.body, message.id, "email");
+    } catch (err) {
+      setInboxError(err instanceof Error ? err.message : "Could not open that message.");
+    }
+  }
 
   function edit(text: string) {
     reset();
@@ -55,7 +78,18 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
                 {examples.map((item, i) => <option value={i} key={item.name}>{item.name}</option>)}
               </select>
             </label>
+            {inbox.length > 0 && (
+              <label className="examples">
+                <Mail size={15} /> Sample inbox <ChevronDown size={14} />
+                <select aria-label="Open a sample inbox message" value="" disabled={saving}
+                  onChange={event => void openInboxMessage(event.target.value)}>
+                  <option value="" disabled>Choose a message</option>
+                  {inbox.map(item => <option value={item.id} key={item.id}>{item.subject}</option>)}
+                </select>
+              </label>
+            )}
           </div>
+          {inboxError && <p role="alert" className="text-red-700 text-sm px-4">{inboxError}</p>}
           <div className="editor">
             <textarea
               ref={editor} aria-label="Email content" value={body}

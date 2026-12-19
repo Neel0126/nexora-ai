@@ -22,7 +22,6 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
 }) {
   const { user } = useAuth();
   const { tasks } = useAppStore();
-  const [highlight, setHighlight] = useState<string | null>(null);
   const addedCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const task of tasks) {
@@ -111,7 +110,6 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
   function editCopy() {
     // The opened message stays as it was. What continues is a pasted copy of its text.
     reset();
-    setHighlight(null);
     setSelectedId(null);
     messageId.current = undefined;
     receivedAt.current = undefined;
@@ -173,7 +171,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
             {current && <p className="mail-meta">From {senderName(current.sender)}, {formatReceived(current.received_at)}</p>}
             {inboxError && <p role="alert" className="text-red-700 text-sm mb-3">{inboxError}</p>}
             <div className="editor">
-              {selectedId ? <MailReader body={body} sentence={highlight} /> : (
+              {selectedId ? <MailReader body={body} /> : (
                 <textarea
                   ref={editor} aria-label="Email content" value={body}
                   aria-invalid={tooLong} aria-describedby="body-length"
@@ -225,7 +223,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
               </div>
             )}
             {review && review.suggestions.length > 0 ? (
-              <SuggestionList suggestions={review.suggestions} onViewTasks={onViewTasks} onHighlight={setHighlight}
+              <SuggestionList suggestions={review.suggestions} onViewTasks={onViewTasks}
                 reviewing={loading} saving={saving} setSaving={setSaving} />
             ) : (
               <>

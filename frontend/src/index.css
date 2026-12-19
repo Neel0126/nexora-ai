@@ -339,8 +339,7 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
 .summary-card p { font-size: 15px; line-height: 1.55; color: var(--color-ink); overflow-wrap: anywhere; }
 .demo-list .deadline:not(.dated) { background: #efebe0; color: #6f6c63; }
 
-/* An opened message is read, not typed into. The source sentence of a task is highlighted. */
+/* An opened message is read, not typed into. */
 .mail-reader { flex: 1; min-height: 220px; max-height: 420px; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.65; color: #34322d; outline: none; }
 .mail-reader:focus-visible { outline: 2px solid #d9957a; outline-offset: 4px; border-radius: 6px; }
-.source-mark { background: #efc2a8; color: #1f1e1d; border-radius: 3px; padding: 1px 2px; box-shadow: 0 0 0 2px #f4e5dc; }
 .inbox-added { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; width: fit-content; font-size: 12px; font-weight: 600; color: var(--color-sage); background: #e6efe8; border-radius: 999px; padding: 2px 9px; }

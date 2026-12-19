@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, ListChecks, Pencil, Plus, Undo2, X } from "lucide-react";
 import { Button, IconButton } from "./ui";
 import { applyEdit, confirmationKey, editProblem, saveSelected, selection, type Edit } from "../services/review";
@@ -13,8 +13,6 @@ interface SuggestionListProps {
   saving: boolean;
   reviewing: boolean;
   setSaving: (value: boolean) => void;
-  /** Called with the source sentence to highlight in the email, or null for none. */
-  onHighlight?: (sentence: string | null) => void;
 }
 
 export function Deadline({ text, date }: { text: string | null; date?: string | null }) {
@@ -27,7 +25,7 @@ export function Deadline({ text, date }: { text: string | null; date?: string | 
   </span>;
 }
 
-function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabled, onChange, onEdit, onReject, onUndo, onHover, onPin }: {
+function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabled, onChange, onEdit, onReject, onUndo }: {
   item: Suggestion;
   checked: boolean;
   saved: boolean;
@@ -39,8 +37,6 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
   onEdit: (edit: Edit) => void;
   onReject: () => void;
   onUndo: () => void;
-  onHover: (inside: boolean) => void;
-  onPin: (open: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -62,8 +58,7 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
     );
   }
   return (
-    <li className="suggestion" onMouseEnter={() => onHover(true)} onMouseLeave={() => onHover(false)}
-      onFocus={() => onHover(true)} onBlur={() => onHover(false)}>
+    <li className="suggestion">
       <div className="flex items-start gap-3">
         <label className="flex items-start gap-3 grow cursor-pointer">
           {saved ? <Check size={19} className="text-emerald-600 shrink-0" /> :
@@ -86,7 +81,7 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
               disabled={disabled} onClick={onReject}><X size={18} /></IconButton>
           </>
         )}
-        <IconButton label={"Source for " + shown.title} aria-expanded={expanded} onClick={() => { setExpanded(!expanded); onPin(!expanded); }}>
+        <IconButton label={"Source for " + shown.title} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           <ChevronDown size={18} className={expanded ? "rotate-180" : ""} />
         </IconButton>
       </div>
@@ -113,17 +108,13 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
   );
 }
 
-export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, setSaving, onHighlight }: SuggestionListProps) {
+export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, setSaving }: SuggestionListProps) {
   const { tasks, putTask } = useAppStore();
   const submitting = useRef(false);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [error, setError] = useState<string | null>(null);
-  const [hover, setHover] = useState<string | null>(null);
-  const [pinned, setPinned] = useState<string | null>(null);
-  useEffect(() => { onHighlight?.(hover ?? pinned); }, [hover, pinned]);  // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => onHighlight?.(null), []);  // eslint-disable-line react-hooks/exhaustive-deps
   const { saved, available, selected } = selection(suggestions, tasks, [...excluded, ...rejected]);
   const savedTasks = new Map(tasks.map(task => [confirmationKey(task), task]));
   const open = available.filter(item => !rejected.includes(confirmationKey(item)));
@@ -173,9 +164,7 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
             onChange={() => setExcluded(checked ? [...excluded, key] : excluded.filter(s => s !== key))}
             onEdit={edit => setEdits(current => ({ ...current, [key]: edit }))}
             onReject={() => setRejected(current => [...current, key])}
-            onUndo={() => setRejected(current => current.filter(s => s !== key))}
-            onHover={inside => setHover(inside ? item.source_sentence : null)}
-            onPin={open => setPinned(open ? item.source_sentence : null)} />;
+            onUndo={() => setRejected(current => current.filter(s => s !== key))} />;
         })}
       </ul>
       {error && <p role="alert" className="text-sm text-red-700 mb-3">{error}</p>}

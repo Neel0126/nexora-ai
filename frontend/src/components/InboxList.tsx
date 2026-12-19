@@ -1,11 +1,11 @@
-import { Check, Inbox } from "lucide-react";
+import { Check } from "lucide-react";
 import { formatReceived, senderName } from "../services/dates";
 import type { InboxSummary } from "../types";
 
 /** The left column of Email review: a mail-style list. Choosing a message opens it on the right. */
 export function InboxList({ items, label, selectedId, disabled, onSelect, addedCounts }: {
   items: InboxSummary[];
-  /** "Gmail inbox" or "Sample inbox". */
+  /** Names the list for screen readers. It is not shown. */
   label: string;
   selectedId: string | null;
   disabled: boolean;
@@ -15,9 +15,6 @@ export function InboxList({ items, label, selectedId, disabled, onSelect, addedC
 }) {
   return (
     <aside className="panel inbox-panel" aria-label={label}>
-      <div className="inbox-head">
-        <h2 className="heading"><span className="tile"><Inbox /></span>{label}</h2>
-      </div>
       {items.length === 0 ? (
         <p className="inbox-empty">No messages to show. Use Paste email on the right to review one yourself.</p>
       ) : (

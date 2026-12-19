@@ -312,8 +312,7 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
 .mail-main { display: grid; gap: 16px; min-width: 0; }
 @media (min-width: 900px) { .mail-layout { grid-template-columns: 340px minmax(0, 1fr); gap: 20px; } .inbox-panel { position: sticky; top: 88px; } }
 .inbox-panel { padding: 0; overflow: hidden; }
-.inbox-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 18px 18px 14px; border-bottom: 1px solid var(--color-line); }
-.inbox-list { max-height: min(640px, calc(100vh - 220px)); overflow-y: auto; }
+.inbox-list { max-height: min(720px, calc(100vh - 150px)); overflow-y: auto; }
 .inbox-item {
   display: grid; gap: 3px; width: 100%; text-align: left; padding: 13px 18px 14px; border-bottom: 1px solid var(--color-line);
   border-left: 3px solid transparent; transition: background-color .12s;
@@ -329,7 +328,6 @@ input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin-top: 2px;
 .mail-meta { font-size: 13px; color: var(--color-muted); margin: -12px 0 14px 46px; }
 .mail-main .editor { min-height: 260px; }
 @media (max-width: 899px) { .inbox-list { max-height: 260px; } }
-.inbox-head .heading { white-space: nowrap; font-size: 18px; gap: 10px; min-width: 0; }
 .mail-layout { margin-top: 24px; }
 @media (min-width: 900px) { .inbox-panel { top: 92px; } }
 

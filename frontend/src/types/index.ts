@@ -79,6 +79,14 @@ export interface FreeSlot {
  *  reconnect_required / unavailable: Calendar failed, the tasks are still returned. */
 export type CalendarStatusValue = "not_connected" | "sample" | "connected" | "reconnect_required" | "unavailable";
 
+/** A short morning summary written by plain rules on the server. No AI model is involved. */
+export interface BriefingSummary {
+  lines: string[];
+  next_event?: CalendarEventSummary | null;
+  best_slot?: FreeSlot | null;
+  focus?: TaskItem[];
+}
+
 export interface DailyBriefing {
   local_date: string;
   headline: string;
@@ -89,6 +97,7 @@ export interface DailyBriefing {
   overdue?: TaskItem[];
   due_today?: TaskItem[];
   needs_date?: TaskItem[];
+  summary?: BriefingSummary;
   warnings: string[];
 }
 

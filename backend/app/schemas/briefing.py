@@ -31,6 +31,15 @@ class FreeSlot(BaseModel):
 CalendarStatus = Literal["not_connected", "sample", "connected", "reconnect_required", "unavailable"]
 
 
+class BriefingSummary(BaseModel):
+    """A short, rule-written morning summary. No AI model is involved."""
+
+    lines: list[str] = Field(default_factory=list)
+    next_event: CalendarEventSummary | None = None
+    best_slot: FreeSlot | None = None
+    focus: list[TaskRead] = Field(default_factory=list)
+
+
 class BriefingResponse(BaseModel):
     """Combined daily briefing containing schedule events and open tasks."""
 
@@ -43,4 +52,5 @@ class BriefingResponse(BaseModel):
     overdue: list[TaskRead] = Field(default_factory=list)
     due_today: list[TaskRead] = Field(default_factory=list)
     needs_date: list[TaskRead] = Field(default_factory=list)
+    summary: BriefingSummary = Field(default_factory=BriefingSummary)
     warnings: list[str] = Field(default_factory=list)

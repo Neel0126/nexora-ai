@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from app.ai.prioritization import prioritize_tasks
 from app.integrations.google_calendar import CalendarReconnectRequired, CalendarUnavailable
 from app.schemas.briefing import BriefingResponse, CalendarEventSummary, CalendarStatus
+from app.services.briefing_summary import summarize
 from app.services.task_service import TaskService
 from app.utils.dates import DEFAULT_TIME_ZONE
 from app.utils.schedule import free_slots
@@ -59,7 +60,9 @@ class BriefingService:
                 status = "unavailable"
                 warnings.append("Calendar could not be reached. Your tasks are shown without it.")
 
-        slots = free_slots(events, local_date, zone, now or datetime.now(zone)) if status in ("connected", "sample") else []
+        now = now or datetime.now(zone)
+        has_calendar = status in ("connected", "sample")
+        slots = free_slots(events, local_date, zone, now) if has_calendar else []
         headline = f"{_plural(len(open_tasks), 'open task')} as of {today}."
         if status in ("connected", "sample"):
             headline += f" {_plural(len(events), 'event')}, {_plural(len(due_today), 'task')} due today"
@@ -67,4 +70,5 @@ class BriefingService:
         return BriefingResponse(
             local_date=local_date, headline=headline, events=events, tasks=tasks, calendar_status=status,
             free_slots=slots, overdue=overdue, due_today=due_today, needs_date=needs_date, warnings=warnings,
+            summary=summarize(events, slots, overdue, due_today, needs_date, has_calendar, zone, now),
         )

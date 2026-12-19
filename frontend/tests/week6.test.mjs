@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calendarNotice, eventTimeLabel, groupTasks, localDateString, slotLabel } from "../src/services/schedule.ts";
+import { calendarNotice, eventTimeLabel, groupTasks, localDateString, slotLabel, summaryLines } from "../src/services/schedule.ts";
 import { apiClient } from "../src/services/api.ts";
 import { AUTH_ERRORS } from "../src/services/authMessages.ts";
 
@@ -55,4 +55,11 @@ test("every Calendar sign-in problem has a plain message", () => {
   for (const code of ["calendar_not_configured", "calendar_wrong_account", "calendar_scope_missing", "calendar_no_refresh"]) {
     assert.ok(AUTH_ERRORS[code], code);
   }
+});
+
+test("the briefing shows the server's summary lines and falls back to the headline", () => {
+  assert.deepEqual(summaryLines({ headline: "h", summary: { lines: ["a", " ", "b"] } }), ["a", "b"]);
+  assert.deepEqual(summaryLines({ headline: "3 open tasks" }), ["3 open tasks"]);
+  assert.deepEqual(summaryLines({ headline: "x", summary: { lines: [] } }), ["x"]);
+  assert.deepEqual(summaryLines({ headline: "" }), []);
 });

@@ -39,3 +39,10 @@ export function groupTasks(briefing: Pick<DailyBriefing, "overdue" | "due_today"
   const once = (items: TaskItem[] = []) => items.filter(task => !seen.has(task.id) && !!seen.add(task.id));
   return { overdue: once(briefing.overdue), dueToday: once(briefing.due_today), needsDate: once(briefing.needs_date) };
 }
+
+/** The lines of the morning summary. An older server without a summary falls back to its headline. */
+export function summaryLines(briefing: Pick<DailyBriefing, "summary" | "headline">): string[] {
+  const lines = briefing.summary?.lines?.filter(line => typeof line === "string" && line.trim());
+  if (lines?.length) return lines;
+  return briefing.headline ? [briefing.headline] : [];
+}

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, Clock, Sun } from "lucide-react";
+import { CalendarClock, Clock, Newspaper, Sun } from "lucide-react";
 import { TaskRow } from "../components/TaskRow";
 import { apiClient } from "../services/api";
-import { calendarNotice, eventTimeLabel, groupTasks, localDateString, slotLabel } from "../services/schedule";
+import { calendarNotice, eventTimeLabel, groupTasks, localDateString, slotLabel, summaryLines } from "../services/schedule";
 import { useAppStore } from "../store/appStore";
 import type { DailyBriefing, TaskItem } from "../types";
 
@@ -61,7 +61,7 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
       <div className="intro">
         <div>
           <h1>Today</h1>
-          <p>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}. {briefing?.headline}</p>
+          <p>{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}.</p>
         </div>
       </div>
       {error && <p role="alert" className="text-red-700 mb-3">Couldn’t load today’s view. <button className="link" onClick={() => setAttempt(a => a + 1)}>Retry</button></p>}
@@ -73,6 +73,13 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
               {notice.text} {notice.action && <button className="link" onClick={onSettings}>{notice.action === "reconnect" ? "Reconnect in Settings" : "Open Settings"}</button>}
             </p>
           )}
+          <section className="panel" aria-label="Daily briefing">
+            <h2 className="heading"><span className="tile"><Newspaper /></span>Your briefing</h2>
+            <ul className="grid gap-1.5 mt-3 text-sm">
+              {summaryLines(briefing).map((line, index) => <li key={index}>{line}</li>)}
+            </ul>
+            <p className="text-xs text-muted mt-3">Written by simple rules from your tasks and calendar. No AI is used and nothing leaves this app.</p>
+          </section>
           {(briefing.calendar_status === "connected" || briefing.calendar_status === "sample") && (
             <div className="grid gap-6 md:grid-cols-2">
               <section className="panel" aria-label="Schedule">

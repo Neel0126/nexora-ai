@@ -3,7 +3,7 @@ import { CalendarDays, Check, ChevronDown, ListChecks, LoaderCircle, Pencil, Plu
 import { applyEdit, confirmationKey, editProblem, saveSelected, selection, type Edit } from "../services/review";
 import { apiClient } from "../services/api";
 import { useAppStore } from "../store/appStore";
-import type { Suggestion } from "../types";
+import type { Suggestion, TaskItem } from "../types";
 
 interface SuggestionListProps {
   suggestions: Suggestion[];
@@ -21,10 +21,11 @@ export function Deadline({ text }: { text: string | null }) {
   </span>;
 }
 
-function SuggestionRow({ item, checked, saved, rejected, edit, disabled, onChange, onEdit, onReject, onUndo }: {
+function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabled, onChange, onEdit, onReject, onUndo }: {
   item: Suggestion;
   checked: boolean;
   saved: boolean;
+  savedTask: TaskItem | undefined;
   rejected: boolean;
   edit: Edit | undefined;
   disabled: boolean;
@@ -35,7 +36,8 @@ function SuggestionRow({ item, checked, saved, rejected, edit, disabled, onChang
 }) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
-  const shown = applyEdit(item, edit);
+  // Once added, show what was actually saved, including any edits.
+  const shown = savedTask ? { ...item, title: savedTask.title, deadline_text: savedTask.deadline_text } : applyEdit(item, edit);
   const draft = edit ?? { title: item.title, deadline: item.deadline_text ?? "" };
   const problem = editing ? editProblem(draft) : null;
   if (rejected) {
@@ -106,6 +108,7 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [error, setError] = useState<string | null>(null);
   const { saved, available, selected } = selection(suggestions, tasks, [...excluded, ...rejected]);
+  const savedTasks = new Map(tasks.map(task => [confirmationKey(task), task]));
   const open = available.filter(item => !rejected.includes(confirmationKey(item)));
   const all = selected.length === open.length;
   const added = suggestions.length - available.length;
@@ -148,7 +151,7 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
         {suggestions.map(item => {
           const key = confirmationKey(item);
           const checked = !excluded.includes(key);
-          return <SuggestionRow key={key} item={item} saved={saved.has(key)} checked={checked}
+          return <SuggestionRow key={key} item={item} saved={saved.has(key)} savedTask={savedTasks.get(key)} checked={checked}
             rejected={rejected.includes(key)} edit={edits[key]} disabled={saving}
             onChange={() => setExcluded(checked ? [...excluded, key] : excluded.filter(s => s !== key))}
             onEdit={edit => setEdits(current => ({ ...current, [key]: edit }))}

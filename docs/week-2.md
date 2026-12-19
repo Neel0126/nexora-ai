@@ -39,9 +39,9 @@ GEMINI_API_KEY=... .venv/bin/python -m eval.compare --gemini --consent
 | Method | Emails | Labelled | Correct | Deadline wrong | Missed | False |
 |---|---|---|---|---|---|---|
 | Local rules | 20 | 20 | 19 | 1 | 0 | 0 |
-| Gemini | not run | | | | | |
+| Gemini | 20 | 20 | 18 | 2 | 0 | 2 |
 
-Gemini has not been run: no API key was available. Run the command above and add its row.
+Gemini was run on the 20 dev emails with synthetic data only (2 of its 20 answers fell back to local rules). It made two false tasks (a cancelled request and a request addressed to another recipient) and one extra wrong deadline ("by Monday or Tuesday" where none was expected). Local rules were better on this small set, so Gemini is a fallback comparison, not an upgrade yet.
 
 The one local mistake is a deadline: "by end of day Friday" is returned as "Friday". Treat the local number with care. Sixteen of these emails were used to tune the local rules in Week 1, so a perfect score there says little. The 10 holdout emails have not been run and should be run once in Week 8.
 

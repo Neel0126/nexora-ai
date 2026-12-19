@@ -28,7 +28,7 @@ if [ -f backend/.env.local ]; then set -a; . backend/.env.local; set +a; echo "L
 cleanup() { kill $API $WEB 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
-(cd backend && AUTH_MODE=dev .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log) &
+(cd backend && AUTH_MODE="${AUTH_MODE:-dev}" .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --no-access-log) &
 API=$!
 (cd frontend && npm run dev -- --host 127.0.0.1) &
 WEB=$!

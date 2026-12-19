@@ -9,14 +9,14 @@ test("every page has its own address and opens again from it", () => {
   assert.equal(hashForRoute("month"), "#calendar");
 });
 
-test("an empty, unknown or odd-cased address opens the Inbox or the page it names", () => {
-  assert.equal(routeFromHash(""), "review");
-  assert.equal(routeFromHash("#nonsense"), "review");
+test("an empty, unknown or odd-cased address opens the Daily briefing or the page it names", () => {
+  assert.equal(routeFromHash(""), "schedule");
+  assert.equal(routeFromHash("#nonsense"), "schedule");
   assert.equal(routeFromHash("#CALENDAR"), "month");
 });
 
 test("My tasks is part of the Calendar page now, and its old address still works", () => {
-  assert.deepEqual(APP_ROUTES.map(r => r.label), ["Inbox", "Calendar", "Daily briefing", "Settings"]);
+  assert.deepEqual(APP_ROUTES.map(r => r.label), ["Daily briefing", "Inbox", "Calendar", "Settings"]);
   assert.equal(routeFromHash("#tasks"), "month");
   assert.equal(viewFromHash("#tasks"), "list");
   assert.equal(viewFromHash("#calendar"), "month");

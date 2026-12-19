@@ -8,12 +8,13 @@ One page that answers "what does today look like". It reads the same tasks and c
 | --- | --- |
 | At a glance | A short summary written by plain rules: events, planned tasks, what is overdue or due, tasks still needing a date |
 | Your day | Today's Google Calendar events and the tasks planned for today in one list, all-day first, then by start time. A planned task that was added to Google is listed once, as the task |
-| Free time | Gaps of 30 minutes or more between 09:00 and 18:00. Planned tasks count as busy |
 | Overdue, Due today, Needs a date | Task groups with the usual controls. A group with nothing in it is hidden |
 | Planned today | Planned tasks that are not overdue or due today, so their time can be changed here |
 | Later, no exact date | Open tasks with deadline wording such as "next week" but no exact date |
 
 A task with a planned time never counts as "needs a date".
+
+Free time is not a card on this page. The longest free gap appears in the summary, and "Set a time" on a task suggests free gaps.
 
 ## Optional Gemini summary
 

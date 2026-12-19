@@ -1,9 +1,9 @@
 import { Button } from "../components/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarClock, Clock, Newspaper, Sparkles, Sun } from "lucide-react";
+import { CalendarClock, Newspaper, Sparkles, Sun } from "lucide-react";
 import { TaskRow } from "../components/TaskRow";
 import { apiClient } from "../services/api";
-import { calendarNotice, dayTimeline, groupTasks, localDateString, slotLabel, summaryLines } from "../services/schedule";
+import { calendarNotice, dayTimeline, groupTasks, localDateString, summaryLines } from "../services/schedule";
 import { getBriefingAiConsent, setBriefingAiConsent } from "../services/preferences";
 import { useAppStore } from "../store/appStore";
 import { useAuth } from "../store/authStore";
@@ -196,7 +196,7 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
             {aiAvailable && aiNote && <p role="status" className="text-sm text-muted mt-3">{aiNote}</p>}
           </section>
           {(hasCalendar || timeline.length > 0) && (
-            <div className={"grid gap-6" + (hasCalendar ? " md:grid-cols-2" : "")}>
+            <div className="grid gap-6">
               <section className="panel" aria-label="Your day">
                 <h2 className="heading"><span className="tile"><CalendarClock /></span>Your day <span className="count">{timeline.length}</span></h2>
                 {timeline.length === 0 && <p className="text-sm text-muted mt-2">No events or planned tasks today.</p>}
@@ -214,16 +214,6 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
                   ))}
                 </ul>
               </section>
-              {hasCalendar && (
-                <section className="panel" aria-label="Free time">
-                  <h2 className="heading"><span className="tile"><Clock /></span>Free time <span className="count">{briefing.free_slots?.length ?? 0}</span></h2>
-                  <p className="text-xs text-muted mt-1">Between 09:00 and 18:00, gaps of 30 minutes or more. Planned tasks count as busy.</p>
-                  {!briefing.free_slots?.length && <p className="text-sm text-muted mt-2">No free gaps left today.</p>}
-                  <ul className="grid gap-2 mt-3 text-sm">
-                    {briefing.free_slots?.map(slot => <li key={slot.start_iso}>{slotLabel(slot)}</li>)}
-                  </ul>
-                </section>
-              )}
             </div>
           )}
           {section("Overdue", groups.overdue)}

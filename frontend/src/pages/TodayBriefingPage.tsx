@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { ListChecks, Mail } from "lucide-react";
-import { Deadline } from "../components/SuggestionList";
+import { TaskRow } from "../components/TaskRow";
 import { apiClient } from "../services/api";
 import { useAppStore } from "../store/appStore";
 
-export function TodayBriefingPage({ onReview }: { onReview: () => void }) {
-  const { tasks, putTask, refresh } = useAppStore();
+export function TodayBriefingPage({ onReview, onOpenMessage }: { onReview: () => void; onOpenMessage: (id: string) => void }) {
+  const { tasks, putTask, removeTask, refresh } = useAppStore();
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<string | null>(null);
@@ -24,7 +24,8 @@ export function TodayBriefingPage({ onReview }: { onReview: () => void }) {
     return () => controller.abort();
   }, [refresh, attempt]);
 
-  async function toggle(id: string, completed: boolean) {
+  async function toggle(task: { id: string; completed: boolean }) {
+    const { id, completed } = { id: task.id, completed: !task.completed };
     setUpdating(id);
     setError(false);
     try {
@@ -40,7 +41,7 @@ export function TodayBriefingPage({ onReview }: { onReview: () => void }) {
   return (
     <>
       <div className="intro">
-        <div><h1>My tasks</h1><p>Saved to your account when MongoDB is on, otherwise until the local server restarts. Calendar is not connected.</p></div>
+        <div><h1>My tasks</h1><p>Saved to your account when MongoDB is on, otherwise until the local server restarts. Open a task's arrow to see its source. Calendar is not connected.</p></div>
       </div>
       <section className="panel">
         <div className="panel-heading">
@@ -58,14 +59,8 @@ export function TodayBriefingPage({ onReview }: { onReview: () => void }) {
         {loading && <p role="status" className="text-muted">Loading tasks…</p>}
         <ul className="grid gap-3">
           {tasks.map(task => (
-            <li key={task.id} className="suggestion flex items-center justify-between gap-3">
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input type="checkbox" checked={task.completed} disabled={loading || !!updating}
-                  onChange={() => toggle(task.id, !task.completed)} />
-                <span className={task.completed ? "line-through text-muted" : "task-title"}>{task.title}</span>
-              </label>
-              <Deadline text={task.deadline_text} />
-            </li>
+            <TaskRow key={task.id} task={task} busy={loading || !!updating} onToggle={toggle}
+              onSaved={putTask} onDeleted={removeTask} onOpenMessage={onOpenMessage} />
           ))}
         </ul>
       </section>

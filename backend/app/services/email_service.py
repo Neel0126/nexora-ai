@@ -5,11 +5,14 @@ If it is not allowed, times out, fails or returns anything that does not validat
 the local rules produce the review and ``fallback_reason`` says why.
 """
 
+from datetime import datetime
 from hashlib import sha256
+from zoneinfo import ZoneInfo
 
 from app.ai.providers.base import AIProvider
 from app.ai.providers.local import LocalProvider
 from app.schemas.email import Candidate, EmailSource, FallbackReason, ProviderReview, Review, Suggestion
+from app.utils.dates import DEFAULT_TIME_ZONE, resolve_deadline
 from app.utils.text import split_unquoted_sentences
 
 
@@ -57,8 +60,12 @@ class EmailReviewService:
         source_type: EmailSource = "paste",
         source_message_id: str | None = None,
         external_consent: bool = False,
+        received_at: str | None = None,
+        time_zone: str | None = None,
     ) -> Review:
         sentences = split_unquoted_sentences(body)
+        self._arrived = datetime.fromisoformat(received_at) if received_at else None
+        self._zone = ZoneInfo(time_zone or DEFAULT_TIME_ZONE)
         message_id = source_message_id or _digest(body.strip().replace("\r\n", "\n"))
         provider, reason = self.provider, None
         if provider.external and not external_consent:
@@ -92,8 +99,10 @@ class EmailReviewService:
             if key in seen:
                 continue
             seen.add(key)
+            resolved = resolve_deadline(candidate.deadline_text, self._arrived, self._zone)
             suggestions.append(Suggestion(
                 **candidate.model_dump(),
+                due_date=resolved.isoformat() if resolved else None,
                 source_type=source_type,
                 source_message_id=message_id,
                 suggestion_id=_digest(repr((source_type, message_id, source, key))),

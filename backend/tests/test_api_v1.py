@@ -38,7 +38,8 @@ class ApiV1SmokeTests(unittest.TestCase):
 
     def test_review_to_confirm_to_complete(self):
         body = "Could you please send the folder by tomorrow? Reply today."
-        review = self.client.post("/api/v1/emails/review", json={"body": body}).json()
+        review = self.client.post("/api/v1/emails/review", json={
+            "body": body, "received_at": "2026-12-18T22:30:00+05:30", "time_zone": "Asia/Kolkata"}).json()
         suggestion = review["suggestions"][0]
         self.assertEqual(suggestion, {
             "title": "Send the folder",
@@ -47,6 +48,7 @@ class ApiV1SmokeTests(unittest.TestCase):
             "suggestion_id": "c28e5ff0a1be70c24ee3ef23d7c0035ec501e4218b87d8c2a1b749840795cd22",
             "deadline_text": "by tomorrow",
             "source_sentence": "Could you please send the folder by tomorrow?",
+            "due_date": "2026-12-19",  # received Friday evening, so tomorrow is Saturday
         })
         task = self.client.post("/api/v1/tasks", json=suggestion)
         self.assertEqual(task.status_code, 201)

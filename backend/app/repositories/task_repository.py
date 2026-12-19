@@ -21,6 +21,7 @@ class TaskRepository(Protocol):
     def save(self, task: TaskModel) -> TaskModel: ...
     def update(self, task_id: str, user_id: str, changes: dict) -> TaskModel | None: ...
     def delete(self, task_id: str, user_id: str) -> bool: ...
+    def delete_all_for_user(self, user_id: str) -> int: ...
 
 
 class InMemoryTaskRepository:
@@ -54,7 +55,7 @@ class InMemoryTaskRepository:
             return task
 
     def update(self, task_id: str, user_id: str, changes: dict) -> TaskModel | None:
-        if changes.keys() - {"title", "deadline_text", "needs_deadline_review", "completed"}:
+        if changes.keys() - {"title", "deadline_text", "due_date", "needs_deadline_review", "completed"}:
             raise ValueError("Immutable task field")
         with self._lock:
             task = self._owned(task_id, user_id)
@@ -73,3 +74,12 @@ class InMemoryTaskRepository:
                 del self._confirmations[key]
             del self._tasks[task_id]
             return True
+
+    def delete_all_for_user(self, user_id: str) -> int:
+        with self._lock:
+            mine = [task for task in self._tasks.values() if task.user_id == user_id]
+            for task in mine:
+                if key := _key(task):
+                    self._confirmations.pop(key, None)
+                del self._tasks[task.id]
+            return len(mine)

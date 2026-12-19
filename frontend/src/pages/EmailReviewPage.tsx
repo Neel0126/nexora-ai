@@ -5,15 +5,24 @@ import { useEmailReview } from "../hooks/useEmailReview";
 import examples from "../examples.json";
 import { GmailPanel } from "../components/GmailPanel";
 import { GmailReconnectError, apiClient } from "../services/api";
+import { getExternalAiConsent } from "../services/preferences";
+import { useAuth } from "../store/authStore";
 import type { InboxSummary } from "../types";
 
-export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
+export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened }: {
+  onViewTasks: () => void;
+  /** A task's "Open message" link asks for this message to be loaded. */
+  openMessageId?: string | null;
+  onMessageOpened?: () => void;
+}) {
+  const { user } = useAuth();
   const [body, setBody] = useState(examples[0].body);
   const [saving, setSaving] = useState(false);
   const messageId = useRef<string | undefined>(undefined);
+  const receivedAt = useRef<string | undefined>(undefined);
   const editor = useRef<HTMLTextAreaElement>(null);
   const results = useRef<HTMLElement>(null);
-  const { review, loading, error, analyze, reset } = useEmailReview(examples[0].body);
+  const { review, loading, error, analyze, reset } = useEmailReview(examples[0].body, () => getExternalAiConsent(user?.id));
   const [inbox, setInbox] = useState<InboxSummary[]>([]);
   const [inboxError, setInboxError] = useState<string | null>(null);
   const [needsReconnect, setNeedsReconnect] = useState(false);
@@ -23,6 +32,12 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
   const sample = examples.some(example => example.body === body);
   const count = Array.from(body).length;
   const tooLong = count > 20000;
+
+  useEffect(() => {
+    if (!openMessageId) return;
+    void openInboxMessage(openMessageId).finally(() => onMessageOpened?.());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openMessageId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,8 +58,9 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
       const message = await apiClient.getInboxMessage(id);
       reset();
       messageId.current = message.id;
+      receivedAt.current = message.received_at;
       setBody(message.body);
-      void analyze(message.body, message.id, "email");
+      void analyze(message.body, message.id, "email", message.received_at);
     } catch (err) {
       if (err instanceof GmailReconnectError) setNeedsReconnect(true);
       setInboxError(err instanceof Error ? err.message : "Could not open that message.");
@@ -54,11 +70,12 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
   function edit(text: string) {
     reset();
     if (!text.trim()) messageId.current = undefined;
+    receivedAt.current = undefined;  // edited text is no longer the message that arrived
     setBody(text);
   }
 
   function submit() {
-    void analyze(body, messageId.current);
+    void analyze(body, messageId.current, messageId.current && receivedAt.current ? "email" : undefined, receivedAt.current);
     if (window.matchMedia("(max-width: 739px)").matches) {
       results.current?.scrollIntoView({ block: "start" });
     }
@@ -85,6 +102,7 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
                   const text = examples[Number(event.target.value)].body;
                   reset();
                   messageId.current = undefined;
+                  receivedAt.current = undefined;
                   setBody(text);
                   void analyze(text);
                 }}>
@@ -169,7 +187,12 @@ export function EmailReviewPage({ onViewTasks }: { onViewTasks: () => void }) {
         </section>
       </div>
       <p className="flex items-center justify-center gap-2 mt-6 text-[13px] text-muted">
-        <LockKeyhole size={14} className="shrink-0"/> Your email is processed locally. Added tasks include their source sentences.
+        <LockKeyhole size={14} className="shrink-0"/>
+        {review?.method === "gemini"
+          ? "This email was sent to Gemini with your permission. You can turn that off in Settings."
+          : review?.fallback_reason === "provider_failed"
+            ? "Gemini could not be used, so this email was reviewed locally."
+            : "Your email is processed locally. Added tasks include their source sentences."}
       </p>
     </>
   );

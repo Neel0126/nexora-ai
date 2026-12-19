@@ -1,8 +1,10 @@
 """Validated review input, provider candidates and traceable API output."""
 
+from datetime import date, datetime
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 EXAMPLE = """Hello Alex,
 The project review is scheduled for Friday.
@@ -19,6 +21,15 @@ EmailSource = Literal["paste", "email"]
 FallbackReason = Literal["consent_required", "provider_failed"]
 
 
+def _check_date(value: str) -> str:
+    date.fromisoformat(value)  # rejects impossible dates such as 2026-02-31
+    return value
+
+
+# A calendar date with no time or zone, so it never shifts between zones.
+DueDate = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$"), AfterValidator(_check_date)]
+
+
 class StrictInput(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", str_strip_whitespace=True)
 
@@ -27,8 +38,29 @@ class Email(StrictInput):
     body: Sentence = Field(examples=[EXAMPLE])
     source_type: EmailSource = "paste"
     source_message_id: SourceId | None = None
-    # Week 5 adds the consent screen. Until the user agrees, review stays local.
+    # An external model sees the email only when the user has agreed (Settings). Otherwise review stays local.
     external_processing_consent: bool = False
+    # When the message arrived (ISO 8601 with offset) and the user's IANA time zone. Dates such as
+    # "tomorrow" resolve against these. Missing values mean now, in the default zone.
+    received_at: str | None = Field(default=None, max_length=40)
+    time_zone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("received_at")
+    @classmethod
+    def _received(cls, value: str | None) -> str | None:
+        if value is not None:
+            datetime.fromisoformat(value)
+        return value
+
+    @field_validator("time_zone")
+    @classmethod
+    def _zone(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                ZoneInfo(value)
+            except Exception:
+                raise ValueError("Unknown time zone") from None
+        return value
 
 
 class Candidate(StrictInput):
@@ -48,6 +80,8 @@ class Suggestion(Candidate):
     source_type: EmailSource
     source_message_id: SourceId
     suggestion_id: SourceId
+    # Resolved from deadline_text only when the phrase is clear. None means the user must confirm it.
+    due_date: DueDate | None = None
 
 
 class Review(StrictInput):

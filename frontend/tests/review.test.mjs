@@ -45,7 +45,11 @@ test("review forwards cancellation and paste identity without sending a user id"
   await assert.rejects(pending);
   assert.equal(request.signal.aborted, true);
   assert.equal(request.url, "/api/v1/emails/review");
-  assert.deepEqual(JSON.parse(request.body), { body: "example", source_message_id: "message-1" });
+  const sent = JSON.parse(request.body);
+  assert.equal(sent.body, "example");
+  assert.equal(sent.source_message_id, "message-1");
+  assert.equal(sent.external_processing_consent, false);  // never on unless the user chose it in Settings
+  assert.equal("user_id" in sent, false);
 });
 
 test("invalid responses and private server errors are never displayed verbatim", async t => {

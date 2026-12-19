@@ -12,7 +12,7 @@ from app.core.config import Settings
 from app.database.mongodb import build_task_repository
 from app.main import create_app
 from app.models.task import TaskModel
-from app.repositories.mongo_task_repository import FIELDS, MongoTaskRepository
+from app.repositories.mongo_task_repository import FIELDS, OPTIONAL_FIELDS, MongoTaskRepository
 from app.repositories.task_repository import InMemoryTaskRepository
 
 URI = "mongodb://127.0.0.1:27017"
@@ -122,7 +122,7 @@ class MongoTests(RepositoryContract, unittest.TestCase):
     def test_only_the_chosen_task_is_stored_never_the_email(self):
         self.repo.save(email_task())
         raw = MongoClient(URI)[self.db]["tasks"].find_one()
-        self.assertEqual(set(raw), {"_id", *FIELDS})
+        self.assertEqual(set(raw), {"_id", *FIELDS, *OPTIONAL_FIELDS})
         client = MongoClient(URI)
         with self.assertRaises(WriteError):  # the collection validator refuses extra fields
             client[self.db]["tasks"].insert_one({**raw, "_id": "other", "suggestion_id": "z", "body": "whole email"})

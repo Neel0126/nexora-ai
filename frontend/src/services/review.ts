@@ -27,6 +27,8 @@ export async function saveSelected(items: Suggestion[], save: (item: Suggestion)
 export interface Edit {
   title: string;
   deadline: string;
+  /** YYYY-MM-DD from a date picker. Empty clears it. Undefined keeps the suggested date. */
+  due?: string;
 }
 
 export const TITLE_MAX = 300;
@@ -38,11 +40,13 @@ export function editProblem(edit: Edit): string | null {
   if (!title) return "A task needs a title.";
   if (Array.from(title).length > TITLE_MAX) return "The title is too long.";
   if (Array.from(edit.deadline.trim()).length > DEADLINE_MAX) return "The deadline is too long.";
+  if (edit.due && !/^\d{4}-\d{2}-\d{2}$/.test(edit.due)) return "Pick a valid due date.";
   return null;
 }
 
 /** The suggestion as the user wants it saved. The confirmation key never changes, so retries stay safe. */
 export function applyEdit(item: Suggestion, edit: Edit | undefined): Suggestion {
   if (!edit) return item;
-  return { ...item, title: edit.title.trim(), deadline_text: edit.deadline.trim() || null };
+  const due = edit.due === undefined ? item.due_date ?? null : edit.due || null;
+  return { ...item, title: edit.title.trim(), deadline_text: edit.deadline.trim() || null, due_date: due };
 }

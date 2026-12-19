@@ -14,7 +14,9 @@ from pymongo.errors import DuplicateKeyError
 
 from app.models.task import TaskModel
 
-MUTABLE = {"title", "deadline_text", "needs_deadline_review", "completed"}
+MUTABLE = {"title", "deadline_text", "due_date", "needs_deadline_review", "completed"}
+# due_date was added later, so older documents may lack it. It is stored but not required.
+OPTIONAL_FIELDS = ("due_date",)
 FIELDS = ("user_id", "title", "source_type", "source_message_id", "suggestion_id", "source_sentence",
           "deadline_text", "needs_deadline_review", "completed", "created_at")
 
@@ -32,6 +34,7 @@ SCHEMA = {
             "suggestion_id": {"bsonType": ["string", "null"], "maxLength": 160},
             "source_sentence": {"bsonType": ["string", "null"], "maxLength": 20000},
             "deadline_text": {"bsonType": ["string", "null"], "maxLength": 120},
+            "due_date": {"bsonType": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
             "needs_deadline_review": {"bsonType": "bool"},
             "completed": {"bsonType": "bool"},
             "created_at": {"bsonType": "date"},
@@ -41,13 +44,15 @@ SCHEMA = {
 
 
 def _to_document(task: TaskModel) -> dict[str, Any]:
-    document: dict[str, Any] = {name: getattr(task, name) for name in FIELDS}
+    document: dict[str, Any] = {name: getattr(task, name) for name in (*FIELDS, *OPTIONAL_FIELDS)}
     document["_id"] = task.id
     return document
 
 
 def _to_task(document: dict[str, Any]) -> TaskModel:
-    return TaskModel(id=document["_id"], **{name: document[name] for name in FIELDS})
+    values = {name: document[name] for name in FIELDS}
+    values.update({name: document.get(name) for name in OPTIONAL_FIELDS})
+    return TaskModel(id=document["_id"], **values)
 
 
 class MongoTaskRepository:

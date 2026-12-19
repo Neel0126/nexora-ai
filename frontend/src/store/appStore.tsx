@@ -5,6 +5,7 @@ import type { TaskItem } from "../types";
 interface AppState {
   tasks: TaskItem[];
   putTask: (task: TaskItem) => void;
+  removeTask: (id: string) => void;
   refresh: (signal: AbortSignal, localDate?: string) => Promise<void>;
 }
 
@@ -19,6 +20,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setTasks(current => current.some(t => t.id === task.id)
       ? current.map(t => t.id === task.id ? task : t)
       : [...current, task]);
+  }, []);
+
+  const removeTask = useCallback((id: string) => {
+    revision.current++;
+    setTasks(current => current.filter(t => t.id !== id));
   }, []);
 
   const refresh = useCallback(async (signal: AbortSignal, localDate?: string) => {
@@ -40,7 +46,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   return (
-    <AppStoreContext.Provider value={{ tasks, putTask, refresh }}>
+    <AppStoreContext.Provider value={{ tasks, putTask, removeTask, refresh }}>
       {children}
     </AppStoreContext.Provider>
   );

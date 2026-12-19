@@ -7,7 +7,7 @@ Use JSON and the prefix `/api/v1`. FastAPI generates [interactive documentation]
 The required `body` is a string of 1–20,000 characters after trimming whitespace. Optional `source_type` is `paste` (default) or `email`. Optional `source_message_id` gives the message a stable identity across retries. Omit it to use a content digest. IDs have 1–160 ASCII letters, digits or characters from `._:@+-`. Unknown request fields are rejected. The server determines the user independently.
 
 ```json
-{"body":"Please send the slides by Thursday. Can you confirm attendance?","source_message_id":"paste-42"}
+{"body":"Please send the slides by Thursday. Can you confirm attendance?","source_message_id":"paste-42","received_at":"2026-12-16T10:00:00+05:30","time_zone":"Asia/Kolkata"}
 ```
 
 A successful review returns HTTP 200 and `Cache-Control: no-store`.
@@ -22,7 +22,8 @@ A successful review returns HTTP 200 and `Cache-Control: no-store`.
       "deadline_text": "by Thursday",
       "source_type": "paste",
       "source_message_id": "paste-42",
-      "suggestion_id": "ad4300214994aaa49a7a0bfd4fed33259bf84391597c4929d4333d8b208105b0"
+      "suggestion_id": "ad4300214994aaa49a7a0bfd4fed33259bf84391597c4929d4333d8b208105b0",
+      "due_date": "2026-12-17"
     },
     {
       "title": "Confirm attendance",
@@ -30,7 +31,8 @@ A successful review returns HTTP 200 and `Cache-Control: no-store`.
       "deadline_text": null,
       "source_type": "paste",
       "source_message_id": "paste-42",
-      "suggestion_id": "b0b3def89c69f780bb0ac1481d8c143277dd389ebec06ea2e4b663b4e47cf20f"
+      "suggestion_id": "b0b3def89c69f780bb0ac1481d8c143277dd389ebec06ea2e4b663b4e47cf20f",
+      "due_date": null
     }
   ],
   "method": "local-rules",
@@ -38,7 +40,7 @@ A successful review returns HTTP 200 and `Cache-Control: no-store`.
 }
 ```
 
-An informational message returns an empty array. The local provider considers up to 100 request candidates. Dates and times belong to individual clauses. If a clause lacks a recognized deadline or contains competing dates, `deadline_text` is null. Whitespace in the deadline may be normalized. The source sentence preserves line breaks. It makes no time zone conversion or date inference. The legacy `POST /api/email/review` accepts and returns the same shapes. Reviewing never creates a task.
+An informational message returns an empty array. The local provider considers up to 100 request candidates. Dates and times belong to individual clauses. If a clause lacks a recognized deadline or contains competing dates, `deadline_text` is null. Whitespace in the deadline may be normalized. The source sentence preserves line breaks. The optional `received_at` (ISO 8601 with offset) and `time_zone` (IANA name, default Asia/Kolkata) say when the message arrived and where the user is. A clear phrase such as "tomorrow", "by Thursday" or "25 December 2026" resolves to `due_date` (YYYY-MM-DD) relative to the arrival day in that zone. Unclear phrases ("next Friday", the same weekday as arrival, a time with no day, impossible dates) leave `due_date` null so the user can confirm it. `deadline_text` always keeps the original wording. The legacy `POST /api/email/review` accepts and returns the same shapes. Reviewing never creates a task.
 
 ## Task endpoints
 
@@ -46,7 +48,7 @@ An informational message returns an empty array. The local provider considers up
 | --- | --- | --- |
 | POST /tasks | One complete suggestion, or a manual title with optional source, deadline and review flag | 201 with a task. Resubmitting an existing confirmation returns the current task for that owner. |
 | GET /tasks | None | 200 with a task array |
-| PATCH /tasks/{id} | At least one of title, deadline_text, needs_deadline_review and completed | 200 with the updated task. Only deadline_text may be explicitly null. Clearing it sets the review flag unless supplied separately. |
+| PATCH /tasks/{id} | At least one of title, deadline_text, due_date, needs_deadline_review and completed | 200 with the updated task. Only deadline_text and due_date may be explicitly null. The review flag is set while a task has neither. |
 | DELETE /tasks/{id} | None | 204 with no body |
 | GET /briefing/today | Optional local_date query in YYYY-MM-DD | 200 with local_date, headline, events, tasks and warnings |
 
@@ -58,6 +60,7 @@ Example task response
   "title": "Confirm attendance",
   "source_sentence": "Can you confirm attendance?",
   "deadline_text": null,
+  "due_date": null,
   "source_type": "paste",
   "source_message_id": "paste-42",
   "suggestion_id": "b0b3def89c69f780bb0ac1481d8c143277dd389ebec06ea2e4b663b4e47cf20f",
@@ -103,3 +106,8 @@ All routes below are under `/api/v1`. Only `/auth/*` and `/health` work without 
 - `GET /auth/gmail/connect` (Google sign-in only) redirects to Google for `gmail.readonly`. The grant returns to the normal Google callback and is stored only if it belongs to the signed-in account.
 - `POST /auth/gmail/disconnect` deletes the stored token, then asks Google to revoke it. Returns `{connected: false, revoked: bool}`.
 - `GET /inbox/messages` and `/inbox/messages/{id}` return `source: "gmail"` for a connected user and `source: "fixture"` otherwise. Gmail permission that expired or was revoked returns 409 `gmail_reconnect_required`. A Gmail outage returns 502 `gmail_unavailable`.
+
+## Account and dates
+
+- `GET /account/summary` (signed in) returns `{email, task_count, gmail_connected, external_ai_available, storage}`.
+- `DELETE /account/data` (signed in) deletes the user's saved tasks, removes and revokes the Gmail token, ends every session of that user and clears the cookie. It returns `{tasks_deleted, gmail_disconnected, gmail_revoked, signed_out}`. Local data is removed first, so access ends even if Google cannot be reached.

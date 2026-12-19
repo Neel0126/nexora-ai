@@ -67,6 +67,14 @@ class SessionStore:
             with self._lock:
                 self._sessions.pop(session_id, None)
 
+    def delete_user(self, user_id: str) -> int:
+        """End every session of one user (used when they delete their data)."""
+        with self._lock:
+            ids = [sid for sid, session in self._sessions.items() if session.user_id == user_id]
+            for sid in ids:
+                del self._sessions[sid]
+            return len(ids)
+
     def start_login(self, purpose: str = "login", user_id: str | None = None) -> PendingLogin:
         pending = PendingLogin(
             purpose=purpose, user_id=user_id,

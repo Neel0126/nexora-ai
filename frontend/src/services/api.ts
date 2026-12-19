@@ -1,4 +1,4 @@
-import type { AuthStatus, AuthUser, DailyBriefing, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskItem } from "../types";
+import type { AccountSummary, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
 
 const API_BASE = "/api/v1";
 
@@ -15,6 +15,15 @@ export function onUnauthorized(listener: Listener): () => void {
 export class GmailReconnectError extends Error {
   constructor() {
     super("Gmail permission has expired. Reconnect Gmail to continue.");
+  }
+}
+
+/** The browser's IANA zone (for example Asia/Kolkata). Undefined lets the server use its default. */
+export function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -45,6 +54,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 502) throw new Error("Gmail is unavailable right now. Try again in a moment.");
   if (response.status === 422) throw new Error("Check the input and try again.");
   if (!response.ok) throw new Error("The local API is unavailable. Try again.");
+  if (response.status === 204) return undefined as T;
   try {
     return await response.json() as T;
   } catch {
@@ -87,11 +97,17 @@ export const apiClient = {
   },
   async reviewEmail(
     body: string, signal: AbortSignal, sourceMessageId?: string, sourceType?: "email",
+    options: { receivedAt?: string; externalConsent?: boolean } = {},
   ): Promise<EmailReview> {
     const result = await request<EmailReview>("/emails/review", {
       signal,
       method: "POST",
-      body: JSON.stringify({ body, source_message_id: sourceMessageId, source_type: sourceType }),
+      body: JSON.stringify({
+        body, source_message_id: sourceMessageId, source_type: sourceType,
+        // Dates such as "tomorrow" resolve against when the message arrived, in the user's zone.
+        received_at: options.receivedAt, time_zone: browserTimeZone(),
+        external_processing_consent: options.externalConsent === true,
+      }),
     });
     if (!Array.isArray(result?.suggestions) || typeof result.summary !== "string" ||
         result.suggestions.some(item => !item?.suggestion_id || !item.source_message_id ||
@@ -106,6 +122,18 @@ export const apiClient = {
   },
   createTask(payload: Suggestion) {
     return request<TaskItem>("/tasks", { method: "POST", body: JSON.stringify(payload) });
+  },
+  updateTask(id: string, changes: TaskChanges) {
+    return request<TaskItem>("/tasks/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify(changes) });
+  },
+  deleteTask(id: string) {
+    return request<void>("/tasks/" + encodeURIComponent(id), { method: "DELETE" });
+  },
+  getAccountSummary(signal?: AbortSignal) {
+    return request<AccountSummary>("/account/summary", { signal });
+  },
+  deleteAccountData() {
+    return request<DeleteDataResult>("/account/data", { method: "DELETE" });
   },
   toggleTask(id: string, completed: boolean) {
     return request<TaskItem>("/tasks/" + encodeURIComponent(id), {

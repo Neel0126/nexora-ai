@@ -54,7 +54,9 @@ test("inbox messages are requested by encoded id and reviewed as email", async t
   await apiClient.getInboxMessage("a/b");
   await apiClient.reviewEmail("Hi", new AbortController().signal, "fx-1", "email");
   assert.equal(urls[0][0], "/api/v1/inbox/messages/a%2Fb");
-  assert.deepEqual(JSON.parse(urls[1][1]), { body: "Hi", source_message_id: "fx-1", source_type: "email" });
+  const sent = JSON.parse(urls[1][1]);
+  assert.deepEqual({ body: sent.body, id: sent.source_message_id, type: sent.source_type, consent: sent.external_processing_consent },
+    { body: "Hi", id: "fx-1", type: "email", consent: false });
 });
 
 test("a 409 gmail_reconnect_required becomes a reconnect error, other 409s do not", async t => {

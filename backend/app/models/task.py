@@ -14,6 +14,7 @@ class TaskModel:
     suggestion_id: str | None = None
     source_sentence: str | None = None
     deadline_text: str | None = None
+    due_date: str | None = None
     needs_deadline_review: bool = False
     completed: bool = False
     id: str = field(default_factory=lambda: str(uuid4()))

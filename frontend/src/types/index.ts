@@ -5,6 +5,8 @@ export interface Suggestion {
   title: string;
   source_sentence: string;
   deadline_text: string | null;
+  /** YYYY-MM-DD when the phrase was clear. null means the user must confirm a date. */
+  due_date?: string | null;
 }
 
 export interface EmailReview {
@@ -53,6 +55,7 @@ export interface TaskItem {
   title: string;
   source_sentence: string | null;
   deadline_text: string | null;
+  due_date?: string | null;
   needs_deadline_review: boolean;
   completed: boolean;
   created_at: string;
@@ -72,4 +75,26 @@ export interface DailyBriefing {
   events: CalendarEventSummary[];
   tasks: TaskItem[];
   warnings: string[];
+}
+
+export interface AccountSummary {
+  email: string;
+  task_count: number;
+  gmail_connected: boolean;
+  external_ai_available: boolean;
+  storage: string;
+}
+
+export interface DeleteDataResult {
+  tasks_deleted: number;
+  gmail_disconnected: boolean;
+  gmail_revoked: boolean;
+  signed_out: boolean;
+}
+
+export interface TaskChanges {
+  title?: string;
+  deadline_text?: string | null;
+  due_date?: string | null;
+  completed?: boolean;
 }

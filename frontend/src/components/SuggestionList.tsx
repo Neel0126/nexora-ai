@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, ListChecks, LoaderCircle, Pencil, Plus, Undo2, X } from "lucide-react";
 import { applyEdit, confirmationKey, editProblem, saveSelected, selection, type Edit } from "../services/review";
+import { formatDueDate } from "../services/dates";
 import { apiClient } from "../services/api";
 import { useAppStore } from "../store/appStore";
 import type { Suggestion, TaskItem } from "../types";
@@ -13,11 +14,13 @@ interface SuggestionListProps {
   setSaving: (value: boolean) => void;
 }
 
-export function Deadline({ text }: { text: string | null }) {
-  const date = text?.replace(/^(by|due) /i, "");
-  const tone = !date ? "undated" : /^today$/i.test(date) ? "today" : "dated";
-  return <span className={"deadline " + tone}><CalendarDays size={13} />
-    {date ? date[0].toUpperCase() + date.slice(1) : "No deadline"}
+export function Deadline({ text, date }: { text: string | null; date?: string | null }) {
+  const phrase = text?.replace(/^(by|due) /i, "");
+  const label = date ? formatDueDate(date) : phrase ? phrase[0].toUpperCase() + phrase.slice(1) : "No deadline";
+  const tone = !date && !phrase ? "undated" : /^today$/i.test(phrase ?? "") ? "today" : "dated";
+  return <span className={"deadline " + tone} title={date && text ? text : undefined}><CalendarDays size={13} />
+    {label}
+    {!date && phrase && <span className="ml-1 text-[11px] opacity-70">· date not set</span>}
   </span>;
 }
 
@@ -37,8 +40,9 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   // Once added, show what was actually saved, including any edits.
-  const shown = savedTask ? { ...item, title: savedTask.title, deadline_text: savedTask.deadline_text } : applyEdit(item, edit);
-  const draft = edit ?? { title: item.title, deadline: item.deadline_text ?? "" };
+  const shown = savedTask ? { ...item, title: savedTask.title, deadline_text: savedTask.deadline_text,
+    due_date: savedTask.due_date ?? null } : applyEdit(item, edit);
+  const draft = edit ?? { title: item.title, deadline: item.deadline_text ?? "", due: item.due_date ?? "" };
   const problem = editing ? editProblem(draft) : null;
   if (rejected) {
     return (
@@ -61,8 +65,8 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
           <span className="flex flex-col items-start gap-2">
             <span className="task-title">{shown.title}</span>
             <span className="flex items-center gap-2">
-              <Deadline text={shown.deadline_text} />
-              {!shown.deadline_text && !saved && <span className="text-xs text-amber-700">No deadline found. Add one or save without.</span>}
+              <Deadline text={shown.deadline_text} date={shown.due_date} />
+              {!shown.deadline_text && !shown.due_date && !saved && <span className="text-xs text-amber-700">No deadline found. Add one or save without.</span>}
               {edit && !saved && <span className="text-xs text-muted">Edited</span>}
               {saved && <span className="text-xs text-emerald-700">Added</span>}
             </span>
@@ -87,7 +91,11 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
             <input className="border border-line rounded px-2 py-1 text-sm text-ink" value={draft.title}
               disabled={disabled} onChange={event => onEdit({ ...draft, title: event.target.value })} />
           </label>
-          <label className="text-xs text-muted flex flex-col gap-1">Deadline (leave empty for none)
+          <label className="text-xs text-muted flex flex-col gap-1">Due date (leave empty if unsure)
+            <input type="date" className="border border-line rounded px-2 py-1 text-sm text-ink" value={draft.due ?? ""}
+              disabled={disabled} onChange={event => onEdit({ ...draft, due: event.target.value })} />
+          </label>
+          <label className="text-xs text-muted flex flex-col gap-1">Deadline wording (leave empty for none)
             <input className="border border-line rounded px-2 py-1 text-sm text-ink" value={draft.deadline}
               disabled={disabled} onChange={event => onEdit({ ...draft, deadline: event.target.value })} />
           </label>

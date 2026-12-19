@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { apiClient } from "../services/api";
 import type { EmailReview } from "../types";
 
-export function useEmailReview(example: string) {
+/** consent() is read at call time, so the Settings choice applies to the next review. */
+export function useEmailReview(example: string, consent: () => boolean = () => false) {
   const [review, setReview] = useState<EmailReview | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,14 +17,15 @@ export function useEmailReview(example: string) {
     setError(null);
   }
 
-  async function analyze(body: string, messageId?: string, sourceType?: "email") {
+  async function analyze(body: string, messageId?: string, sourceType?: "email", receivedAt?: string) {
     if (pending.current || !body.trim() || Array.from(body).length > 20000) return;
     const controller = new AbortController();
     pending.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const result = await apiClient.reviewEmail(body, controller.signal, messageId, sourceType);
+      const result = await apiClient.reviewEmail(body, controller.signal, messageId, sourceType,
+        { receivedAt, externalConsent: consent() });
       if (!controller.signal.aborted) setReview(result);
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Review failed. Try again.");

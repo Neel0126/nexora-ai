@@ -4,7 +4,7 @@ Paste an English email, select **Analyze email**, then review the suggested task
 
 Week 1 runs locally with React, TypeScript, Tailwind CSS and FastAPI. It uses English extraction rules and requires no email account, database server or AI key. Use sample data. The local server has one shared user, and restarting it clears saved tasks and their source sentences.
 
-[Week 1 audit](docs/week-1-audit.md) · [Week 2 notes](docs/week-2.md) · [Week 3 notes](docs/week-3.md) · [Architecture and wireframe](docs/architecture.md) · [API contract](docs/api.md) · [Database and task storage](docs/database.md) · [Sample emails](frontend/src/examples.json)
+[Week 1 audit](docs/week-1-audit.md) · [Week 2 notes](docs/week-2.md) · [Week 3 notes](docs/week-3.md) · [Week 5 notes](docs/week-5.md) · [Architecture and wireframe](docs/architecture.md) · [API contract](docs/api.md) · [Database and task storage](docs/database.md) · [Sample emails](frontend/src/examples.json)
 
 ## Project Structure
 

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ListChecks, Mail } from "lucide-react";
 import { TaskRow } from "../components/TaskRow";
 import { apiClient } from "../services/api";
+import { sortTasks } from "../services/taskOrder";
 import { useAppStore } from "../store/appStore";
 
 export function TodayBriefingPage({ onReview, onOpenMessage }: { onReview: () => void; onOpenMessage: (id: string) => void }) {
@@ -42,7 +43,7 @@ export function TodayBriefingPage({ onReview, onOpenMessage }: { onReview: () =>
   return (
     <>
       <div className="intro">
-        <div><h1>My tasks</h1><p>Saved to your account when MongoDB is on, otherwise until the local server restarts. Open a task's arrow to see its source. Calendar is not connected.</p></div>
+        <div><h1>My tasks</h1><p>Every task you approved, soonest due date first. Open a task's arrow to see the sentence it came from.</p></div>
       </div>
       <section className="panel">
         <div className="panel-heading">
@@ -59,7 +60,7 @@ export function TodayBriefingPage({ onReview, onOpenMessage }: { onReview: () =>
         )}
         {loading && <p role="status" className="text-muted">Loading tasks…</p>}
         <ul className="grid gap-3">
-          {tasks.map(task => (
+          {sortTasks(tasks).map(task => (
             <TaskRow key={task.id} task={task} busy={loading || !!updating} onToggle={toggle}
               onSaved={putTask} onDeleted={removeTask} onOpenMessage={onOpenMessage} />
           ))}

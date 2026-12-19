@@ -59,7 +59,7 @@ By default in development the API shares one loopback user, as in Week 1. To try
 1. The launch example should show three suggestions. Switch to **Office update** to see an empty result.
 2. Paste `Please send the slides by Thursday. Can you confirm attendance?` over the sample. Choose **Analyze email** or press Ctrl+Enter.
 3. Expect two suggestions. The first has a Thursday deadline and the second has no deadline.
-4. Uncheck the second item, add the first and open **My tasks**. Only the selected item should appear on a fresh server.
+4. Uncheck the second item, add the first and open **Calendar** (the List view shows it). Only the selected item should appear on a fresh server.
 
 ## Local safety and testing
 

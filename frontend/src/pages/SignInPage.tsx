@@ -21,7 +21,7 @@ const NEVER = [
 const STEPS = [
   ["Bring an email", "Paste one, or open a message from your connected Gmail inbox."],
   ["Check the suggestions", "Every task shows its source sentence and any deadline. Edit it or reject it."],
-  ["Keep what you approve", "Approved tasks go to My tasks, and Daily briefing shows them beside your calendar."],
+  ["Keep what you approve", "Approved tasks appear on your Calendar, and Daily briefing shows them beside your day."],
 ] as const;
 
 export function SignInPage() {

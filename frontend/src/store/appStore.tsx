@@ -40,7 +40,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    // A failed startup prefetch is retried with visible feedback in My tasks.
+    // A failed startup prefetch is retried with visible feedback on the Calendar page.
     void refresh(controller.signal).catch(() => {});
     return () => controller.abort();
   }, [refresh]);

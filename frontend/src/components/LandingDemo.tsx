@@ -69,7 +69,7 @@ export function LandingDemo() {
           </>
         ) : (
           <>
-            <p className="demo-label"><ListChecks size={15} /> My tasks</p>
+            <p className="demo-label"><ListChecks size={15} /> Your tasks</p>
             <ul className="demo-list kept">
               {ORDER.filter(id => picked[id]).map(id => (
                 <li key={id}><span className="done"><Check size={13} strokeWidth={3} /></span>

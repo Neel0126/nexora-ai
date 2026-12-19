@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { EmailReviewPage } from "./pages/EmailReviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { CalendarPage } from "./pages/CalendarPage";
-import { TodayBriefingPage } from "./pages/TodayBriefingPage";
 import { TodayPage } from "./pages/TodayPage";
 import { NavBar } from "./components/NavBar";
-import { hashForRoute, routeFromHash, type AppRoute } from "./routes";
+import { LIST_HASH, hashForRoute, routeFromHash, type AppRoute } from "./routes";
 import { SignInPage } from "./pages/SignInPage";
 import { AppStoreProvider, useAppStore } from "./store/appStore";
 import { AuthProvider, useAuth } from "./store/authStore";
@@ -34,14 +33,12 @@ function AppShell() {
         localMode={status?.mode === "local"} onSignOut={() => void signOut()} />
       <main className="container-width">
         <div hidden={route !== "review"}>
-          <EmailReviewPage active={route === "review"} onViewTasks={() => setRoute("today")} openMessageId={openMessage}
+          <EmailReviewPage active={route === "review"} onViewTasks={() => { window.history.pushState(null, "", window.location.pathname + window.location.search + LIST_HASH); setRouteState("month"); }} openMessageId={openMessage}
             onMessageOpened={() => setOpenMessage(null)} />
         </div>
-        {route === "today" && <TodayBriefingPage onReview={() => setRoute("review")}
-          onOpenMessage={id => { setOpenMessage(id); setRoute("review"); }} />}
         {route === "schedule" && <TodayPage onSettings={() => setRoute("settings")}
           onOpenMessage={id => { setOpenMessage(id); setRoute("review"); }} />}
-        {route === "month" && <CalendarPage onSettings={() => setRoute("settings")}
+        {route === "month" && <CalendarPage onSettings={() => setRoute("settings")} onReview={() => setRoute("review")}
           onOpenMessage={id => { setOpenMessage(id); setRoute("review"); }} />}
         {route === "settings" && <SettingsPage />}
       </main>

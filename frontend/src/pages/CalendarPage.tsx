@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ListChecks, Mail, X } from "lucide-react";
 import { Button, IconButton } from "../components/ui";
 import { TaskRow } from "../components/TaskRow";
 import { apiClient, type RangeStatus } from "../services/api";
 import { dayKey, eventsByDay, gridRange, monthGrid, monthTitle, shiftMonth, tasksByDay, undated } from "../services/month";
 import { eventTimeLabel } from "../services/schedule";
+import { sortTasks } from "../services/taskOrder";
+import { hashForView, viewFromHash, type TaskView } from "../routes";
 import { useAppStore } from "../store/appStore";
 import type { CalendarEventSummary, CalendarWriteStatus, TaskItem } from "../types";
 
@@ -19,10 +21,12 @@ const RANGE_NOTES: Record<Exclude<RangeStatus, "ok">, string> = {
 };
 
 /** Every task of the month on a calendar. Pick one to open it, edit it, set its time or add it to Google Calendar. */
-export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: string) => void; onSettings: () => void }) {
+export function CalendarPage({ onOpenMessage, onSettings, onReview }: { onOpenMessage: (id: string) => void; onSettings: () => void; onReview: () => void }) {
   const { tasks, putTask, removeTask, refresh } = useAppStore();
   const today = new Date();
   const [{ year, month }, setView] = useState({ year: today.getFullYear(), month: today.getMonth() });
+  // List or month. The address says which (#tasks or #calendar), so a refresh keeps the view.
+  const [view, setViewState] = useState<TaskView>(() => viewFromHash(window.location.hash));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [writeStatus, setWriteStatus] = useState<CalendarWriteStatus | null>(null);
@@ -46,7 +50,7 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
 
   // Read-only events for the days on screen. Nothing is stored. A failure leaves the tasks as they are.
   useEffect(() => {
-    if (!showEvents) { setEvents([]); return; }
+    if (!showEvents || view !== "month") { setEvents([]); return; }
     const controller = new AbortController();
     const { first, last } = gridRange(cells);
     setRangeStatus("loading");
@@ -54,7 +58,7 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
       .then(result => { setEvents(result.events); setRangeStatus(result.status); })
       .catch(() => {});
     return () => controller.abort();
-  }, [cells, showEvents]);
+  }, [cells, showEvents, view]);
 
   function changeShowEvents(next: boolean) {
     setShowEvents(next);
@@ -76,6 +80,17 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
   }, [open]);
 
   function close() { setSelectedId(null); setDay(null); setEventOpen(null); }
+
+  function changeView(next: TaskView) {
+    close();
+    setViewState(next);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search + hashForView(next));
+  }
+  useEffect(() => {
+    const follow = () => setViewState(viewFromHash(window.location.hash));
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
   const inMonth = cells.filter(c => c.inMonth).reduce((sum, c) => sum + (byDay.get(c.date)?.length ?? 0), 0);
 
   async function toggle(task: TaskItem) {
@@ -100,8 +115,37 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
 
   return (
     <>
-      <div className="intro"><div><h1>Calendar</h1><p>Your tasks by day. A task sits on its planned time, or else its due date.</p></div></div>
+      <div className="intro">
+        <div>
+          <h1>Calendar</h1>
+          <p>{view === "month" ? "Your tasks by day. A task sits on its planned time, or else its due date." : "Every task you approved, soonest due date first. Open a task's arrow to see the sentence it came from."}</p>
+        </div>
+        <div className="view-switch" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === "list"} onClick={() => changeView("list")}><ListChecks size={16} />List</button>
+          <button type="button" aria-pressed={view === "month"} onClick={() => changeView("month")}><CalendarDays size={16} />Month</button>
+        </div>
+      </div>
       {loadError && <p role="alert" className="text-red-700 mb-3">Could not load your tasks. <Button variant="text" onClick={() => setLoadError(false)}>Dismiss</Button></p>}
+      {view === "list" && (
+        <section className="panel" aria-label="Task list">
+          <div className="panel-heading">
+            <h2 className="heading"><span className="tile"><ListChecks /></span>Tasks <span className="count">{tasks.length}</span></h2>
+            <Button variant="quiet" size="sm" icon={<Mail />} onClick={onReview}>Review email</Button>
+          </div>
+          {!tasks.length && !loadError && (
+            <div className="empty"><ListChecks /><h3>No tasks yet</h3>
+              <Button variant="primary" size="sm" icon={<Mail />} onClick={onReview}>Review an email to add tasks</Button>
+            </div>
+          )}
+          <ul className="grid gap-3">
+            {sortTasks(tasks).map(task => (
+              <TaskRow key={task.id} task={task} busy={busy} onToggle={t => void toggle(t)} onSaved={putTask} onDeleted={removeTask}
+                onOpenMessage={onOpenMessage} scheduling={{ calendar: writeStatus, slots: [], onOpenSettings: onSettings }} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {view === "month" && <>
       <div className="month-layout">
         <section className="panel month-panel" aria-label={"Calendar for " + monthTitle(year, month)}>
           <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -153,6 +197,7 @@ export function CalendarPage({ onOpenMessage, onSettings }: { onOpenMessage: (id
           <div className="month-undated mt-3">{noDay.map(chip)}</div>
         </section>
       )}
+      </>}
       <dialog ref={dialog} className="month-dialog" aria-label={selected ? "Task: " + selected.title : eventOpen ? "Event: " + eventOpen.title : "Tasks on " + (day ?? "")}
         onClose={close} onClick={event => { if (event.target === dialog.current) close(); }}>
         <div className="flex items-center gap-2 mb-3">

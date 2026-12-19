@@ -384,3 +384,9 @@ dialog.month-dialog::backdrop { background: rgb(31 30 29 / 0.35); }
 .month-event .month-time { color: #55524b; }
 .month-key { display: inline-block; width: 1.4rem; height: 0.55rem; margin-right: 0.5rem; border-radius: 3px; background: #eceae3; border: 1px solid #b9b5a8; vertical-align: 0; }
 @media (max-width: 640px) { .month-event { padding: 0.1rem 0.2rem; font-size: 0.68rem; } }
+
+/* List / Month switch */
+.view-switch { display: inline-flex; border: 1px solid var(--color-line); border-radius: 999px; padding: 2px; background: var(--color-card); align-self: center; flex: none; margin-left: 1rem; }
+.view-switch button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.85rem; cursor: pointer; color: var(--color-muted); }
+.view-switch button[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-accent-deep); font-weight: 500; }
+.view-switch button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }

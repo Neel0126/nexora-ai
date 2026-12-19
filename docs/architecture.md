@@ -3,7 +3,7 @@
 ## Week 1 dashboard wireframe
 
 ```text
- Nexora              Email review     My tasks                Local mode   Help
+ Nexora              Inbox            Calendar                Local mode   Help
  ──────────────────────────────────────────────────────────────────────────────
  Email review
  Turn requests in your email into actionable tasks.

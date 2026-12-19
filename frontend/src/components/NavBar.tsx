@@ -1,10 +1,10 @@
-import { CalendarDays, CircleHelp, LogOut, Mail, Settings, SquareCheckBig, Sun, X } from "lucide-react";
+import { CalendarDays, CircleHelp, LogOut, Mail, Settings, Sun, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { APP_ROUTES, type AppRoute } from "../routes";
 import { Button, IconButton } from "./ui";
 
 const ICONS: Record<AppRoute, ReactNode> = {
-  review: <Mail />, schedule: <Sun />, month: <CalendarDays />, today: <SquareCheckBig />, settings: <Settings />,
+  review: <Mail />, schedule: <Sun />, month: <CalendarDays />, settings: <Settings />,
 };
 
 function initial(text?: string) {
@@ -34,7 +34,7 @@ export function NavBar({ route, onNavigate, openTasks, account, localMode, onSig
               onClick={() => onNavigate(id)}>
               {ICONS[id]}
               <span>{label}</span>
-              {id === "today" && openTasks > 0 && <span className="count" aria-label={openTasks + " open"}>{openTasks}</span>}
+              {id === "month" && openTasks > 0 && <span className="count" aria-label={openTasks + " open"}>{openTasks}</span>}
             </button>
           ))}
         </nav>
@@ -57,7 +57,7 @@ export function NavBar({ route, onNavigate, openTasks, account, localMode, onSig
             <IconButton label="Close help" popoverTarget="help" className="ml-auto"><X size={18} /></IconButton>
           </div>
           Paste an English email and choose Analyze email. Expand a suggestion to see its source.
-          Check the tasks you want and add them to My tasks.
+          Check the tasks you want and add them to your tasks.
           <p className="mt-3">The daily briefing shows your calendar, free time and what is due. Local rules can miss requests and dates, so check each deadline. Added tasks include their source sentences and are saved to your account when MongoDB is on.</p>
         </div>
       </div>

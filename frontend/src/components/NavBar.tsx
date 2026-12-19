@@ -1,10 +1,10 @@
-import { CircleHelp, LogOut, Mail, Settings, SquareCheckBig, Sun, X } from "lucide-react";
+import { CalendarDays, CircleHelp, LogOut, Mail, Settings, SquareCheckBig, Sun, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { APP_ROUTES, type AppRoute } from "../routes";
 import { Button, IconButton } from "./ui";
 
 const ICONS: Record<AppRoute, ReactNode> = {
-  review: <Mail />, schedule: <Sun />, today: <SquareCheckBig />, settings: <Settings />,
+  review: <Mail />, schedule: <Sun />, month: <CalendarDays />, today: <SquareCheckBig />, settings: <Settings />,
 };
 
 function initial(text?: string) {

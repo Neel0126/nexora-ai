@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EmailReviewPage } from "./pages/EmailReviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { CalendarPage } from "./pages/CalendarPage";
 import { TodayBriefingPage } from "./pages/TodayBriefingPage";
 import { TodayPage } from "./pages/TodayPage";
 import { NavBar } from "./components/NavBar";
@@ -27,6 +28,8 @@ function AppShell() {
         {route === "today" && <TodayBriefingPage onReview={() => setRoute("review")}
           onOpenMessage={id => { setOpenMessage(id); setRoute("review"); }} />}
         {route === "schedule" && <TodayPage onSettings={() => setRoute("settings")}
+          onOpenMessage={id => { setOpenMessage(id); setRoute("review"); }} />}
+        {route === "month" && <CalendarPage onSettings={() => setRoute("settings")}
           onOpenMessage={id => { setOpenMessage(id); setRoute("review"); }} />}
         {route === "settings" && <SettingsPage />}
       </main>

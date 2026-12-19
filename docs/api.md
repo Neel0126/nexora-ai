@@ -48,7 +48,7 @@ An informational message returns an empty array. The local provider considers up
 | --- | --- | --- |
 | POST /tasks | One complete suggestion, or a manual title with optional source, deadline and review flag | 201 with a task. Resubmitting an existing confirmation returns the current task for that owner. |
 | GET /tasks | None | 200 with a task array |
-| PATCH /tasks/{id} | At least one of title, deadline_text, due_date, needs_deadline_review and completed | 200 with the updated task. Only deadline_text and due_date may be explicitly null. The review flag is set while a task has neither. |
+| PATCH /tasks/{id} | At least one of title, deadline_text, due_date, needs_deadline_review, completed, scheduled_start and scheduled_end | 200 with the updated task. Only deadline_text, due_date and the schedule may be explicitly null. The review flag is set while a task has neither. The schedule is set or cleared as a pair (start and end with offsets, 5 minutes to 12 hours). Clearing it while a Google Calendar event exists returns 409 `remove_from_calendar_first`. |
 | DELETE /tasks/{id} | None | 204 with no body |
 | GET /briefing/today | Optional local_date query in YYYY-MM-DD | 200 with local_date, headline, events, tasks and warnings |
 
@@ -61,6 +61,9 @@ Example task response
   "source_sentence": "Can you confirm attendance?",
   "deadline_text": null,
   "due_date": null,
+  "scheduled_start": null,
+  "scheduled_end": null,
+  "calendar_event_id": null,
   "source_type": "paste",
   "source_message_id": "paste-42",
   "suggestion_id": "b0b3def89c69f780bb0ac1481d8c143277dd389ebec06ea2e4b663b4e47cf20f",

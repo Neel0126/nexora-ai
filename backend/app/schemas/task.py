@@ -2,7 +2,9 @@
 
 from typing import Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, model_validator
+from datetime import timedelta
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.email import Deadline, DueDate, Sentence, SourceId, StrictInput, Title
 
@@ -30,13 +32,26 @@ class TaskUpdate(StrictInput):
     due_date: DueDate | None = None
     needs_deadline_review: bool | None = None
     completed: bool | None = None
+    # A time block for the task. Set both together, or clear both together.
+    # Strict mode would refuse an ISO string, so these two parse text. A time without an offset is still refused.
+    scheduled_start: AwareDatetime | None = Field(default=None, strict=False)
+    scheduled_end: AwareDatetime | None = Field(default=None, strict=False)
 
     @model_validator(mode="after")
     def require_changes(self) -> Self:
         if not self.model_fields_set:
             raise ValueError("Supply at least one change")
-        if any(getattr(self, key) is None for key in self.model_fields_set - {"deadline_text", "due_date"}):
-            raise ValueError("Only the deadline and due date may be cleared")
+        clearable = {"deadline_text", "due_date", "scheduled_start", "scheduled_end"}
+        if any(getattr(self, key) is None for key in self.model_fields_set - clearable):
+            raise ValueError("Only the deadline, due date and schedule may be cleared")
+        if ("scheduled_start" in self.model_fields_set) != ("scheduled_end" in self.model_fields_set):
+            raise ValueError("Set the schedule start and end together")
+        if (self.scheduled_start is None) != (self.scheduled_end is None):
+            raise ValueError("Set or clear the schedule start and end together")
+        if self.scheduled_start and self.scheduled_end:
+            length = self.scheduled_end - self.scheduled_start
+            if length < timedelta(minutes=5) or length > timedelta(hours=12):
+                raise ValueError("A scheduled block is between 5 minutes and 12 hours")
         return self
 
 
@@ -51,6 +66,9 @@ class TaskRead(BaseModel):
     needs_deadline_review: bool
     completed: bool
     created_at: AwareDatetime
+    scheduled_start: str | None = None
+    scheduled_end: str | None = None
+    calendar_event_id: str | None = None
     source_type: Literal["manual", "paste", "email"]
     source_message_id: SourceId | None
     suggestion_id: SourceId | None

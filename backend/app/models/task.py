@@ -15,6 +15,10 @@ class TaskModel:
     source_sentence: str | None = None
     deadline_text: str | None = None
     due_date: str | None = None
+    # A time block the person chose. ISO 8601 with an offset. calendar_event_id is the Google event, if one was added.
+    scheduled_start: str | None = None
+    scheduled_end: str | None = None
+    calendar_event_id: str | None = None
     needs_deadline_review: bool = False
     completed: bool = False
     id: str = field(default_factory=lambda: str(uuid4()))

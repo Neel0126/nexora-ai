@@ -52,5 +52,7 @@ class BriefingResponse(BaseModel):
     overdue: list[TaskRead] = Field(default_factory=list)
     due_today: list[TaskRead] = Field(default_factory=list)
     needs_date: list[TaskRead] = Field(default_factory=list)
+    # Open tasks the person gave a time block today, earliest first. They also take time out of free_slots.
+    scheduled: list[TaskRead] = Field(default_factory=list)
     summary: BriefingSummary = Field(default_factory=BriefingSummary)
     warnings: list[str] = Field(default_factory=list)

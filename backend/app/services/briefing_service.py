@@ -26,6 +26,22 @@ def _plural(count: int, word: str) -> str:
     return f"{count} {word}" + ("" if count == 1 else "s")
 
 
+def _scheduled_today(tasks, local_date: date, zone: ZoneInfo):
+    """Open tasks whose time block starts on this local day, earliest first."""
+    found = []
+    for task in tasks:
+        if not (task.scheduled_start and task.scheduled_end):
+            continue
+        try:
+            start = datetime.fromisoformat(task.scheduled_start).astimezone(zone)
+            datetime.fromisoformat(task.scheduled_end)
+        except ValueError:
+            continue
+        if start.date() == local_date:
+            found.append((start, task))
+    return [task for _, task in sorted(found, key=lambda pair: pair[0])]
+
+
 class BriefingService:
     def __init__(self, task_service: TaskService) -> None:
         self._task_service = task_service
@@ -62,7 +78,11 @@ class BriefingService:
 
         now = now or datetime.now(zone)
         has_calendar = status in ("connected", "sample")
-        slots = free_slots(events, local_date, zone, now) if has_calendar else []
+        scheduled = _scheduled_today(open_tasks, local_date, zone)
+        blocks = [CalendarEventSummary(id=t.id, title=t.title, start_iso=t.scheduled_start or "",
+                                       end_iso=t.scheduled_end or "") for t in scheduled]
+        # Time the person set aside for a task is not free, with or without a calendar.
+        slots = free_slots([*events, *blocks], local_date, zone, now) if has_calendar or blocks else []
         headline = f"{_plural(len(open_tasks), 'open task')} as of {today}."
         if status in ("connected", "sample"):
             headline += f" {_plural(len(events), 'event')}, {_plural(len(due_today), 'task')} due today"
@@ -70,5 +90,6 @@ class BriefingService:
         return BriefingResponse(
             local_date=local_date, headline=headline, events=events, tasks=tasks, calendar_status=status,
             free_slots=slots, overdue=overdue, due_today=due_today, needs_date=needs_date, warnings=warnings,
+            scheduled=scheduled,
             summary=summarize(events, slots, overdue, due_today, needs_date, has_calendar, zone, now),
         )

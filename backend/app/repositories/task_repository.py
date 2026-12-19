@@ -55,7 +55,8 @@ class InMemoryTaskRepository:
             return task
 
     def update(self, task_id: str, user_id: str, changes: dict) -> TaskModel | None:
-        if changes.keys() - {"title", "deadline_text", "due_date", "needs_deadline_review", "completed"}:
+        if changes.keys() - {"title", "deadline_text", "due_date", "needs_deadline_review", "completed",
+                             "scheduled_start", "scheduled_end", "calendar_event_id"}:
             raise ValueError("Immutable task field")
         with self._lock:
             task = self._owned(task_id, user_id)

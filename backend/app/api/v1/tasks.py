@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.dependencies import CurrentUser, get_task_service
 from app.schemas.task import TaskCreate, TaskRead, TaskUpdate
-from app.services.task_service import TaskService
+from app.services.task_service import ScheduleConflict, TaskService
 
 router = APIRouter()
 
@@ -33,7 +33,10 @@ def update_task(
     service: TaskService = Depends(get_task_service),
 ) -> TaskRead:
     """Update a confirmed task."""
-    updated = service.update_task(task_id, payload, user)
+    try:
+        updated = service.update_task(task_id, payload, user)
+    except ScheduleConflict:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="remove_from_calendar_first") from None
     if updated is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
     return updated

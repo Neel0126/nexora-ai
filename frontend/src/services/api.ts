@@ -1,4 +1,4 @@
-import type { AccountSummary, AiBriefingSummary, CalendarEventSummary, CalendarStatus, CalendarWriteStatus, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
+import type { AccountSummary, ActivityEvent, DayPlan, StepSuggestion, AiBriefingSummary, CalendarEventSummary, CalendarStatus, CalendarWriteStatus, AuthStatus, AuthUser, DailyBriefing, DeleteDataResult, EmailReview, GmailStatus, InboxMessage, InboxSummary, Suggestion, TaskChanges, TaskItem } from "../types";
 
 const API_BASE = "/api/v1";
 
@@ -83,6 +83,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 }
 
+function suggestionRef(item: Suggestion) {
+  return { source_type: item.source_type, source_message_id: item.source_message_id,
+    suggestion_id: item.suggestion_id, title: item.title };
+}
+
 export const apiClient = {
   getAuthStatus(signal?: AbortSignal) {
     return request<AuthStatus>("/auth/status", { signal });
@@ -118,7 +123,7 @@ export const apiClient = {
   },
   async reviewEmail(
     body: string, signal: AbortSignal, sourceMessageId?: string, sourceType?: "email",
-    options: { receivedAt?: string; externalConsent?: boolean } = {},
+    options: { receivedAt?: string; externalConsent?: boolean; sender?: string; subject?: string } = {},
   ): Promise<EmailReview> {
     const result = await request<EmailReview>("/emails/review", {
       signal,
@@ -128,6 +133,8 @@ export const apiClient = {
         // Dates such as "tomorrow" resolve against when the message arrived, in the user's zone.
         received_at: options.receivedAt, time_zone: browserTimeZone(),
         external_processing_consent: options.externalConsent === true,
+        // Used only to name participants in an event preview. The server does not keep either.
+        sender: options.sender, subject: options.subject,
       }),
     });
     if (!Array.isArray(result?.suggestions) || typeof result.summary !== "string" ||
@@ -149,6 +156,41 @@ export const apiClient = {
   },
   deleteTask(id: string) {
     return request<void>("/tasks/" + encodeURIComponent(id), { method: "DELETE" });
+  },
+  /** Remembers that this suggestion was rejected, so it stays rejected and never counts toward the day. */
+  rejectSuggestion(item: Suggestion) {
+    return request<{ rejected: boolean; task_id: string | null }>("/suggestions/reject", { method: "POST", body: JSON.stringify(suggestionRef(item)) });
+  },
+  unrejectSuggestion(item: Suggestion) {
+    return request<{ rejected: boolean }>("/suggestions/unreject", { method: "POST", body: JSON.stringify(suggestionRef(item)) });
+  },
+  /** Ordered steps with effort and dependencies. A preview: nothing is saved. */
+  suggestSteps(taskId: string) {
+    return request<StepSuggestion>("/tasks/" + encodeURIComponent(taskId) + "/subtasks/suggest", { method: "POST" });
+  },
+  saveSteps(taskId: string, selected: string[]) {
+    return request<TaskItem>("/tasks/" + encodeURIComponent(taskId) + "/subtasks", { method: "PUT", body: JSON.stringify({ selected }) });
+  },
+  setSteps(taskId: string, subtasks: TaskItem["subtasks"]) {
+    return this.updateTask(taskId, { subtasks });
+  },
+  getActivity(signal?: AbortSignal) {
+    return request<{ events: ActivityEvent[] }>("/activity?limit=100", { signal });
+  },
+  /** Records that an AI option was switched on or off. Failure is ignored: the choice itself is kept locally. */
+  async recordConsent(scope: "email_review" | "daily_summary", granted: boolean): Promise<void> {
+    try {
+      await request<void>("/activity/consent", { method: "POST", body: JSON.stringify({ scope, granted }) });
+    } catch {
+      // The history is a convenience. Never block the switch on it.
+    }
+  },
+  /** Plan my day. Gemini writes only the opening paragraph, and only when consent is true. */
+  getDayPlan(localDate: string, consent: boolean, signal?: AbortSignal) {
+    const zone = browserTimeZone();
+    return request<DayPlan>("/briefing/plan?local_date=" + encodeURIComponent(localDate)
+      + (zone ? "&time_zone=" + encodeURIComponent(zone) : ""),
+    { signal, method: "POST", body: JSON.stringify({ external_processing_consent: consent === true }) });
   },
   getAccountSummary(signal?: AbortSignal) {
     return request<AccountSummary>("/account/summary", { signal });

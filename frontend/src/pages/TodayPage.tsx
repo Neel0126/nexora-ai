@@ -2,6 +2,7 @@ import { Button } from "../components/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock, Newspaper, Sparkles, Sun } from "lucide-react";
 import { TaskRow } from "../components/TaskRow";
+import { PlanPanel } from "../components/PlanPanel";
 import { apiClient } from "../services/api";
 import { calendarNotice, dayTimeline, groupTasks, localDateString, summaryLines } from "../services/schedule";
 import { getBriefingAiConsent, setBriefingAiConsent } from "../services/preferences";
@@ -93,11 +94,12 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
     if (!user) return;
     setBriefingAiConsent(user.id, true);
     setAiAllowed(true);
+    void apiClient.recordConsent("daily_summary", true);
     void writeWithGemini();
   }
 
   function stopAllowingGemini() {
-    if (user) setBriefingAiConsent(user.id, false);
+    if (user) { setBriefingAiConsent(user.id, false); void apiClient.recordConsent("daily_summary", false); }
     setAiAllowed(false);
     setAi(null);
     setAiNote("Gemini will ask again before it writes another summary.");
@@ -202,6 +204,9 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
             )}
             {aiAvailable && aiNote && <p role="status" className="text-sm text-muted mt-3">{aiNote}</p>}
           </section>
+          <PlanPanel date={date} consent={aiAllowed && aiAvailable} onOpenMessage={onOpenMessage}
+            onOpenTasks={() => document.getElementById("task-lists")?.scrollIntoView({ block: "start" })}
+            onSettings={onSettings} version={briefing} />
           {(hasCalendar || timeline.length > 0) && (
             <div className="grid gap-6">
               <section className="panel" aria-label="Your day">
@@ -223,11 +228,13 @@ export function TodayPage({ onOpenMessage, onSettings }: { onOpenMessage: (id: s
               </section>
             </div>
           )}
+          <div id="task-lists" className="grid gap-6 scroll-mt-20">
           {section("Overdue", groups.overdue)}
           {section("Due today", groups.dueToday)}
           {section("Needs a date", groups.needsDate)}
           {section("Planned today", planned)}
           {section("Later, no exact date", others)}
+          </div>
           {briefing.tasks.length === 0 && (
             <div className="empty"><Sun /><h3>No tasks yet</h3><p className="text-sm text-muted">Review an email to add tasks.</p></div>
           )}

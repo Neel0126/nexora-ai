@@ -4,6 +4,7 @@ import { LogOut, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { CalendarPanel } from "../components/CalendarPanel";
 import { CalendarWritePanel } from "../components/CalendarWritePanel";
 import { GmailPanel } from "../components/GmailPanel";
+import { ActivityLog } from "../components/ActivityLog";
 import { apiClient } from "../services/api";
 import { getBriefingAiConsent, getExternalAiConsent, setBriefingAiConsent, setExternalAiConsent } from "../services/preferences";
 import { useAuth } from "../store/authStore";
@@ -34,12 +35,14 @@ export function SettingsPage() {
     if (!user) return;
     setExternalAiConsent(user.id, next);
     setAllowAi(next);
+    void apiClient.recordConsent("email_review", next);
   }
 
   function changeBriefing(next: boolean) {
     if (!user) return;
     setBriefingAiConsent(user.id, next);
     setAllowBriefing(next);
+    void apiClient.recordConsent("daily_summary", next);
   }
 
   async function deleteData() {
@@ -142,12 +145,15 @@ export function SettingsPage() {
         <p className="mt-1 text-xs text-muted">Saved in this browser, for this account. Nexora does not store what is sent.</p>
       </section>
 
+      <h2 className="settings-group">Activity</h2>
+      <ActivityLog />
+
       <h2 className="settings-group">Your data</h2>
       <section className="panel" aria-label="Delete my data">
         <h3 className="heading"><span className="tile"><Trash2 /></span>Delete my data</h3>
         <p className="mt-3 text-sm">
           Removes all your saved tasks{summary ? ` (${summary.task_count} now)` : ""}, disconnects Gmail and Calendar, removes the Nexora tasks calendar if you made one, revokes
-          their access at Google, and signs you out everywhere. Email text is never stored, only the tasks you added.
+          their access at Google, clears your activity history, and signs you out everywhere. Email text is never stored, only the tasks you added.
           This cannot be undone.
         </p>
         {loadError && <p role="alert" className="mt-2 text-sm text-red-700">Could not load your account details. <Button variant="text" onClick={() => setVersion(n => n + 1)}>Retry</Button></p>}

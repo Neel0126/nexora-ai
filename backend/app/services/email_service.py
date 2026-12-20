@@ -5,14 +5,19 @@ If it is not allowed, times out, fails or returns anything that does not validat
 the local rules produce the review and ``fallback_reason`` says why.
 """
 
+from collections.abc import Callable
 from datetime import datetime
 from hashlib import sha256
 from zoneinfo import ZoneInfo
 
+from app.ai.classification import classify_category, classify_urgency
+from app.ai.date_changes import find_date_changes
+from app.ai.events import extract_event
 from app.ai.providers.base import AIProvider
 from app.ai.providers.local import LocalProvider
 from app.schemas.email import Candidate, EmailSource, FallbackReason, ProviderReview, Review, Suggestion
-from app.utils.dates import DEFAULT_TIME_ZONE, resolve_deadline
+from app.schemas.task import TaskRead
+from app.utils.dates import DEFAULT_TIME_ZONE, local_today, resolve_deadline
 from app.utils.email_text import prepare_body
 from app.utils.text import split_unquoted_sentences
 
@@ -63,9 +68,14 @@ class EmailReviewService:
         external_consent: bool = False,
         received_at: str | None = None,
         time_zone: str | None = None,
+        known_tasks: list[TaskRead] | None = None,
+        rejected_lookup: Callable[[str, str], list[str]] | None = None,
+        sender: str | None = None,
+        subject: str | None = None,
     ) -> Review:
         # Pasted HTML is read as text. The identity below still uses what was pasted, so it stays stable.
-        sentences = split_unquoted_sentences(prepare_body(body))
+        prepared = prepare_body(body)
+        sentences = split_unquoted_sentences(prepared)
         self._arrived = datetime.fromisoformat(received_at) if received_at else None
         self._zone = ZoneInfo(time_zone or DEFAULT_TIME_ZONE)
         message_id = source_message_id or _digest(body.strip().replace("\r\n", "\n"))
@@ -74,14 +84,31 @@ class EmailReviewService:
             # Never send content to an external model without the user's agreement.
             provider, reason = self.fallback, "consent_required"
         try:
-            return self._run(provider, sentences, source_type, message_id, reason)
+            review = self._run(provider, sentences, source_type, message_id, reason)
         except Exception:
-            if not provider.external:
+            if provider.external:
+                try:
+                    review = self._run(self.fallback, sentences, source_type, message_id, "provider_failed")
+                except Exception:
+                    raise ReviewUnavailable() from None
+            else:
                 raise ReviewUnavailable() from None
-        try:
-            return self._run(self.fallback, sentences, source_type, message_id, "provider_failed")
-        except Exception:
-            raise ReviewUnavailable() from None
+        return self._extras(review, sentences, prepared, known_tasks or [],
+                            rejected_lookup(source_type, message_id) if rejected_lookup else [], sender, subject)
+
+    def _extras(self, review: Review, sentences: list[str], body: str, tasks: list[TaskRead],
+                rejected_ids: list[str], sender: str | None, subject: str | None) -> Review:
+        """Date changes for saved tasks, the event described, and earlier rejections. Local rules only."""
+        changes = find_date_changes(sentences, tasks, self._arrived, self._zone)
+        changed = {c.source_sentence for c in changes}
+        # A sentence that moves an existing date is offered as that update, not also as a new task.
+        kept = [s for s in review.suggestions if s.source_sentence not in changed]
+        event = extract_event(sentences, body, subject, sender, self._arrived, self._zone)
+        known = {s.suggestion_id for s in kept}
+        return review.model_copy(update={
+            "suggestions": kept, "date_changes": changes, "event": event,
+            "rejected_ids": [i for i in rejected_ids if i in known],
+        })
 
     def _run(
         self, provider: AIProvider, sentences: list[str], source_type: EmailSource,
@@ -102,9 +129,13 @@ class EmailReviewService:
                 continue
             seen.add(key)
             resolved = resolve_deadline(candidate.deadline_text, self._arrived, self._zone)
+            due = resolved.isoformat() if resolved else None
+            today = local_today(self._arrived, self._zone)
             suggestions.append(Suggestion(
                 **candidate.model_dump(),
-                due_date=resolved.isoformat() if resolved else None,
+                due_date=due,
+                category=classify_category(candidate.title, source),
+                urgency=classify_urgency(due, today, candidate.title, candidate.deadline_text),
                 source_type=source_type,
                 source_message_id=message_id,
                 suggestion_id=_digest(repr((source_type, message_id, source, key))),

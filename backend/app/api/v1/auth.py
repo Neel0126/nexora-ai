@@ -250,6 +250,7 @@ def gmail_disconnect(
     shared = shares_permission(tokens, identity.user_id, "gmail", stored)
     tokens.delete(identity.user_id)
     revoked = bool(stored) and not shared and request.app.state.google_oauth.revoke(stored.refresh_token)
+    request.app.state.audit.record(identity.user_id, "disconnected", service="gmail", outcome="revoked" if revoked else "removed locally")
     return {"connected": False, "revoked": revoked, "shared": shared}
 
 
@@ -305,6 +306,7 @@ def calendar_disconnect(
     shared = shares_permission(tokens, identity.user_id, "calendar", stored)
     tokens.delete(identity.user_id, "calendar")
     revoked = bool(stored) and not shared and request.app.state.google_oauth.revoke(stored.refresh_token)
+    request.app.state.audit.record(identity.user_id, "disconnected", service="calendar", outcome="revoked" if revoked else "removed locally")
     return {"connected": False, "revoked": revoked, "shared": shared}
 
 
@@ -364,6 +366,7 @@ def calendar_write_disconnect(
     stored = tokens.get(identity.user_id, "calendar_write")
     tokens.delete(identity.user_id, "calendar_write")
     revoked = bool(stored) and request.app.state.google_oauth.revoke(stored.refresh_token)
+    request.app.state.audit.record(identity.user_id, "disconnected", service="calendar_write", outcome="revoked" if revoked else "removed locally")
     return {"connected": False, "revoked": revoked}
 
 

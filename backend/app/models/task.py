@@ -19,6 +19,11 @@ class TaskModel:
     scheduled_start: str | None = None
     scheduled_end: str | None = None
     calendar_event_id: str | None = None
+    # Labels the person can change. "uncertain" means the rules could not tell.
+    category: str = "uncertain"
+    urgency: str = "uncertain"
+    # Ordered steps the person chose: dicts with id, title, effort_minutes, depends_on and done.
+    subtasks: tuple[dict, ...] = ()
     needs_deadline_review: bool = False
     completed: bool = False
     id: str = field(default_factory=lambda: str(uuid4()))

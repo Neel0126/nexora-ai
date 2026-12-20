@@ -3,13 +3,16 @@
 from datetime import date
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.ai.providers.gemini import GeminiError
 from app.core.dependencies import CurrentUser, get_briefing_ai, get_briefing_service, get_calendar
-from app.schemas.briefing import AiSummaryRequest, AiSummaryResponse, BriefingResponse
+from app.schemas.briefing import AiSummaryRequest, AiSummaryResponse, BriefingResponse, PlanResponse
 from app.services.briefing_ai import gemini_summary
 from app.services.briefing_service import BriefingService
+from app.services.plan_service import build_plan
 from app.utils.dates import DEFAULT_TIME_ZONE
 
 router = APIRouter()
@@ -37,6 +40,7 @@ def get_today_briefing(
 @router.post("/ai-summary", response_model=AiSummaryResponse)
 def write_ai_summary(
     payload: AiSummaryRequest,
+    request: Request,
     user: CurrentUser,
     local_date: date = Query(default_factory=date.today),
     time_zone: str = Query(default=DEFAULT_TIME_ZONE, max_length=64),
@@ -53,6 +57,30 @@ def write_ai_summary(
     zone = zone_or_422(time_zone)
     briefing = service.build_briefing(local_date=local_date, user_id=user, calendar=calendar, zone=zone)
     try:
-        return AiSummaryResponse(summary=gemini_summary(ai, briefing, zone), source="gemini")
+        answer = AiSummaryResponse(summary=gemini_summary(ai, briefing, zone), source="gemini")
     except GeminiError:
         return AiSummaryResponse(fallback_reason="provider_failed")
+    request.app.state.audit.record(user, "ai_summary", consent_used=True, method="gemini")
+    return answer
+
+
+@router.post("/plan", response_model=PlanResponse)
+def plan_my_day(
+    payload: AiSummaryRequest,
+    request: Request,
+    user: CurrentUser,
+    local_date: date = Query(default_factory=date.today),
+    time_zone: str = Query(default=DEFAULT_TIME_ZONE, max_length=64),
+    service: BriefingService = Depends(get_briefing_service),
+    calendar=Depends(get_calendar),
+    ai=Depends(get_briefing_ai),
+) -> PlanResponse:
+    """Today laid out in time. Completed and rejected tasks are left out. The plan comes from fixed rules;
+    only its opening paragraph can be written by Gemini, and only with consent."""
+    zone = zone_or_422(time_zone)
+    now = datetime.now(zone)
+    briefing = service.build_briefing(local_date=local_date, user_id=user, calendar=calendar, zone=zone, now=now)
+    plan = build_plan(briefing, zone, now, consent=payload.external_processing_consent, ai=ai)
+    request.app.state.audit.record(user, "plan_generated", count=len(plan.entries),
+                                   method=plan.narrative_source, consent_used=plan.narrative_source == "gemini")
+    return plan

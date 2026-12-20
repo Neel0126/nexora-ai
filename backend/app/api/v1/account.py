@@ -74,6 +74,9 @@ def delete_my_data(
     else:
         calendar_revoked = bool(calendar) and google.revoke(calendar.refresh_token)
     sessions.delete_user(identity.user_id)
+    # The activity history and remembered rejections are part of what "delete my data" removes.
+    request.app.state.audit.delete_user(identity.user_id)
+    request.app.state.rejections.delete_user(identity.user_id)
     response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, secure=settings.secure_cookies,
                            samesite="lax")
     return {"tasks_deleted": deleted, "gmail_disconnected": stored is not None,

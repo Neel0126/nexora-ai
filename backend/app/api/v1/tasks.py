@@ -2,11 +2,12 @@
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.api.v1.briefing import zone_or_422
 from app.core.dependencies import CurrentUser, get_calendar_writer, get_task_service
 from app.integrations.google_calendar import CalendarReconnectRequired, CalendarUnavailable
+from app.schemas.insights import SubtaskSelection, SubtaskSuggestion
 from app.schemas.task import TaskCreate, TaskRead, TaskUpdate
 from app.utils.dates import DEFAULT_TIME_ZONE
 from app.services.task_service import ScheduleConflict, TaskService
@@ -30,17 +31,25 @@ def list_tasks(user: CurrentUser, service: TaskService = Depends(get_task_servic
 @router.post("", response_model=TaskRead, status_code=status.HTTP_201_CREATED)
 def create_task(
     payload: TaskCreate,
+    request: Request,
     user: CurrentUser,
     service: TaskService = Depends(get_task_service),
 ) -> TaskRead:
     """Confirm and persist a task."""
-    return service.create_task(payload, user)
+    created = service.create_task(payload, user)
+    if payload.suggestion_id:
+        # Adding a suggestion is the person changing their mind about an earlier rejection.
+        request.app.state.rejections.undo(user, payload.source_type, payload.source_message_id, payload.suggestion_id)
+    request.app.state.audit.record(user, "task_added", task_id=created.id, title=created.title,
+                                   source_type=created.source_type)
+    return created
 
 
 @router.patch("/{task_id}", response_model=TaskRead)
 def update_task(
     task_id: str,
     payload: TaskUpdate,
+    request: Request,
     user: CurrentUser,
     service: TaskService = Depends(get_task_service),
 ) -> TaskRead:
@@ -51,7 +60,34 @@ def update_task(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="remove_from_calendar_first") from None
     if updated is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+    request.app.state.audit.record(user, "task_updated", task_id=task_id, title=updated.title,
+                                   fields=sorted(payload.model_fields_set))
     return updated
+
+
+@router.post("/{task_id}/subtasks/suggest", response_model=SubtaskSuggestion)
+def suggest_steps(task_id: str, user: CurrentUser, service: TaskService = Depends(get_task_service)) -> SubtaskSuggestion:
+    """Ordered steps with effort and dependencies. A preview: nothing is saved until the person chooses."""
+    suggestion = service.suggest_steps(task_id, user)
+    if suggestion is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Task not found")
+    return suggestion
+
+
+@router.put("/{task_id}/subtasks", response_model=TaskRead)
+def save_steps(
+    task_id: str, selection: SubtaskSelection, request: Request, user: CurrentUser,
+    service: TaskService = Depends(get_task_service),
+) -> TaskRead:
+    """Keep the chosen suggested steps as the task's checklist."""
+    try:
+        saved = service.save_steps(task_id, user, selection.selected)
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Unknown step") from None
+    if saved is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Task not found")
+    request.app.state.audit.record(user, "steps_saved", task_id=task_id, title=saved.title, count=len(saved.subtasks))
+    return saved
 
 
 @router.put("/{task_id}/calendar", response_model=TaskRead)
@@ -106,6 +142,7 @@ def take_off_calendar(
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(
     task_id: str,
+    request: Request,
     user: CurrentUser,
     service: TaskService = Depends(get_task_service),
     writer=Depends(get_calendar_writer),
@@ -120,3 +157,4 @@ def delete_task(
             log.warning("Could not remove a calendar event (%s)", type(error).__name__)
     if not service.delete_task(task_id, user):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+    request.app.state.audit.record(user, "task_deleted", task_id=task_id, title=task.title if task else None)

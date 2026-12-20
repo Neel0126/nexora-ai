@@ -23,7 +23,9 @@ A successful review returns HTTP 200 and `Cache-Control: no-store`.
       "source_type": "paste",
       "source_message_id": "paste-42",
       "suggestion_id": "ad4300214994aaa49a7a0bfd4fed33259bf84391597c4929d4333d8b208105b0",
-      "due_date": "2026-12-17"
+      "due_date": "2026-12-17",
+      "category": "work",
+      "urgency": "high"
     },
     {
       "title": "Confirm attendance",
@@ -32,11 +34,16 @@ A successful review returns HTTP 200 and `Cache-Control: no-store`.
       "source_type": "paste",
       "source_message_id": "paste-42",
       "suggestion_id": "b0b3def89c69f780bb0ac1481d8c143277dd389ebec06ea2e4b663b4e47cf20f",
-      "due_date": null
+      "due_date": null,
+      "category": "uncertain",
+      "urgency": "uncertain"
     }
   ],
   "method": "local-rules",
-  "fallback_reason": null
+  "fallback_reason": null,
+  "date_changes": [],
+  "event": null,
+  "rejected_ids": []
 }
 ```
 
@@ -66,6 +73,9 @@ Example task response
   "scheduled_start": null,
   "scheduled_end": null,
   "calendar_event_id": null,
+  "category": "uncertain",
+  "urgency": "uncertain",
+  "subtasks": [],
   "source_type": "paste",
   "source_message_id": "paste-42",
   "suggestion_id": "b0b3def89c69f780bb0ac1481d8c143277dd389ebec06ea2e4b663b4e47cf20f",
@@ -116,3 +126,15 @@ All routes below are under `/api/v1`. Only `/auth/*` and `/health` work without 
 
 - `GET /account/summary` (signed in) returns `{email, task_count, gmail_connected, external_ai_available, storage}`.
 - `DELETE /account/data` (signed in) deletes the user's saved tasks, removes and revokes the Gmail token, ends every session of that user and clears the cookie. It returns `{tasks_deleted, gmail_disconnected, gmail_revoked, signed_out}`. Local data is removed first, so access ends even if Google cannot be reached.
+
+## Weeks 1 to 4 completion
+
+Details are in [week-1-4-completion.md](week-1-4-completion.md).
+
+- `POST /emails/review` also accepts optional `sender` and `subject` (used only to name people in an event preview, never stored). The response adds `date_changes` (definite changes of date for saved tasks, each with the task's and the email's sentence), `event` (an event preview or null) and `rejected_ids` (suggestions rejected earlier). Each suggestion has `category` and `urgency`.
+- Tasks have `category`, `urgency` and `subtasks` (ordered steps with `id`, `title`, `effort_minutes`, `depends_on`, `done`). `PATCH /tasks/{id}` accepts all three. A step may depend only on an earlier step.
+- `POST /tasks/{id}/subtasks/suggest` returns suggested steps and saves nothing. `PUT /tasks/{id}/subtasks` with `{"selected": ["s1", "s3"]}` saves only those steps in their order.
+- `POST /suggestions/reject` and `/suggestions/unreject` take `{source_type, source_message_id, suggestion_id, title}`.
+- `GET /activity?limit=` returns `{events: [{id, at, kind, detail}]}`, newest first, for the signed-in user. `POST /activity/consent` takes `{scope: "email_review" | "daily_summary", granted}`.
+- `GET /briefing/today` adds `workload` (`work_minutes`, `free_minutes`, `shortfall_minutes`, `spare_minutes`, `basis`, `items`) and `conflicts`.
+- `POST /briefing/plan` takes `{"external_processing_consent": bool}` and optional `local_date` and `time_zone`. It returns `generated_at`, `narrative` and `narrative_source` (`template` or `gemini`), `entries`, `unplaced`, `workload`, `conflicts`, `sources` and `warnings`.

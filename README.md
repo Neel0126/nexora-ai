@@ -8,10 +8,10 @@ It is an early test build: use test accounts and sample mail, and check every su
 
 | Page | What you do there |
 | --- | --- |
-| **Daily briefing** (opens first) | See today's Google Calendar events and your planned tasks in one list, with what is overdue or due called out first. An optional Gemini-written summary sits at the top once you allow it |
-| **Inbox** | Open a message from your Gmail inbox (sample messages for test users) or paste an email. Each suggested task shows its source sentence. Edit, reject (with Undo) or add it |
+| **Daily briefing** (opens first) | See today's Google Calendar events and your planned tasks in one list, with what is overdue or due called out first. An optional Gemini-written summary sits at the top once you allow it. **Plan my day** lays the day out in time and says how much does not fit |
+| **Inbox** | Open a message from your Gmail inbox (sample messages for test users) or paste an email. Each suggested task shows its source sentence. Edit, change its category and urgency, reject (saved, with Undo) or add it. Meetings and changed dates in an email are shown as previews |
 | **Calendar** | A month grid and a list of your tasks, with Google Calendar events shown beside them as read-only items. Give a task a time, and optionally add it to a separate **Nexora tasks** calendar |
-| **Settings** | Your account, Gmail and Calendar connections, the two Gemini switches (email review and the daily summary), and **Delete my data** |
+| **Settings** | Your account, Gmail and Calendar connections, the two Gemini switches (email review and the daily summary), an **Activity history**, and **Delete my data** |
 
 Sign-in is with Google. Test users can also sign in with synthetic accounts that need no Google at all.
 
@@ -19,7 +19,7 @@ Sign-in is with Google. Test users can also sign in with synthetic accounts that
 
 - **Read-only mail and calendar.** Gmail and Google Calendar are read with read-only access. Email sending is disabled and your own calendar events are never changed.
 - **Adding events is separate and off by default.** If you allow it in Settings, task events go to a separate Nexora tasks calendar and nothing else. See [scheduling](docs/scheduling.md).
-- **AI is optional and off by default.** Reviews and summaries use local rules on the server. Gemini is used only when you turn on its switch, and each switch says exactly what is sent. See [Settings](docs/settings.md) and [Daily briefing](docs/daily-briefing.md).
+- **AI is optional and off by default.** Reviews and summaries use local rules on the server. Gemini is used only when you turn on its switch, and each switch says exactly what is sent. See [Settings](docs/settings.md) and [Daily briefing](docs/daily-briefing.md). The Weeks 1 to 4 additions are in [week-1-4-completion.md](docs/week-1-4-completion.md).
 - **Email is untrusted text.** Instructions written inside an email are never followed, and text aimed at software is never quoted back as a summary.
 - **You control your data.** Disconnect Gmail or Calendar, or delete everything (tasks, connections, the Nexora tasks calendar, and access at Google) from Settings. Email text is never stored, only the tasks you add.
 - **Secrets stay out of git.** `backend/.env.local` is git-ignored, and `bash check.sh` fails if an env file is ever tracked.

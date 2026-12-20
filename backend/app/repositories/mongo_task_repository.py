@@ -15,9 +15,10 @@ from pymongo.errors import DuplicateKeyError
 from app.models.task import TaskModel
 
 MUTABLE = {"title", "deadline_text", "due_date", "needs_deadline_review", "completed",
-           "scheduled_start", "scheduled_end", "calendar_event_id"}
+           "scheduled_start", "scheduled_end", "calendar_event_id", "category", "urgency", "subtasks"}
 # due_date was added later, so older documents may lack it. It is stored but not required.
-OPTIONAL_FIELDS = ("due_date", "scheduled_start", "scheduled_end", "calendar_event_id")
+OPTIONAL_FIELDS = ("due_date", "scheduled_start", "scheduled_end", "calendar_event_id", "category", "urgency",
+                   "subtasks")
 FIELDS = ("user_id", "title", "source_type", "source_message_id", "suggestion_id", "source_sentence",
           "deadline_text", "needs_deadline_review", "completed", "created_at")
 
@@ -39,6 +40,9 @@ SCHEMA = {
             "scheduled_start": {"bsonType": ["string", "null"], "maxLength": 40},
             "scheduled_end": {"bsonType": ["string", "null"], "maxLength": 40},
             "calendar_event_id": {"bsonType": ["string", "null"], "maxLength": 200},
+            "category": {"enum": ["career", "education", "finance", "work", "promotions", "uncertain"]},
+            "urgency": {"enum": ["high", "medium", "low", "uncertain"]},
+            "subtasks": {"bsonType": "array", "maxItems": 12},
             "needs_deadline_review": {"bsonType": "bool"},
             "completed": {"bsonType": "bool"},
             "created_at": {"bsonType": "date"},
@@ -50,12 +54,17 @@ SCHEMA = {
 def _to_document(task: TaskModel) -> dict[str, Any]:
     document: dict[str, Any] = {name: getattr(task, name) for name in (*FIELDS, *OPTIONAL_FIELDS)}
     document["_id"] = task.id
+    document["subtasks"] = list(task.subtasks)
     return document
 
 
 def _to_task(document: dict[str, Any]) -> TaskModel:
     values = {name: document[name] for name in FIELDS}
     values.update({name: document.get(name) for name in OPTIONAL_FIELDS})
+    # Older documents have no labels or steps. They read as "uncertain" and none.
+    values["category"] = values["category"] or "uncertain"
+    values["urgency"] = values["urgency"] or "uncertain"
+    values["subtasks"] = tuple(values["subtasks"] or ())
     return TaskModel(id=document["_id"], **values)
 
 

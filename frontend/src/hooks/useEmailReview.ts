@@ -17,7 +17,8 @@ export function useEmailReview(example: string, consent: () => boolean = () => f
     setError(null);
   }
 
-  async function analyze(body: string, messageId?: string, sourceType?: "email", receivedAt?: string) {
+  async function analyze(body: string, messageId?: string, sourceType?: "email", receivedAt?: string,
+    sender?: string, subject?: string) {
     if (pending.current || !body.trim() || Array.from(body).length > 20000) return;
     const controller = new AbortController();
     pending.current = controller;
@@ -25,7 +26,7 @@ export function useEmailReview(example: string, consent: () => boolean = () => f
     setError(null);
     try {
       const result = await apiClient.reviewEmail(body, controller.signal, messageId, sourceType,
-        { receivedAt, externalConsent: consent() });
+        { receivedAt, externalConsent: consent(), sender, subject });
       if (!controller.signal.aborted) setReview(result);
     } catch (err) {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Review failed. Try again.");

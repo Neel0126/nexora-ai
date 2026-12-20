@@ -1,4 +1,4 @@
-import type { Suggestion, TaskItem } from "../types";
+import type { Category, Suggestion, TaskItem, Urgency } from "../types";
 
 export function confirmationKey(item: Suggestion | TaskItem): string {
   return JSON.stringify([item.source_type, item.source_message_id, item.suggestion_id]);
@@ -29,6 +29,9 @@ export interface Edit {
   deadline: string;
   /** YYYY-MM-DD from a date picker. Empty clears it. Undefined keeps the suggested date. */
   due?: string;
+  /** Labels the person changed. Undefined keeps the suggested ones. */
+  category?: Category;
+  urgency?: Urgency;
 }
 
 export const TITLE_MAX = 300;
@@ -48,5 +51,12 @@ export function editProblem(edit: Edit): string | null {
 export function applyEdit(item: Suggestion, edit: Edit | undefined): Suggestion {
   if (!edit) return item;
   const due = edit.due === undefined ? item.due_date ?? null : edit.due || null;
-  return { ...item, title: edit.title.trim(), deadline_text: edit.deadline.trim() || null, due_date: due };
+  return { ...item, title: edit.title.trim(), deadline_text: edit.deadline.trim() || null, due_date: due,
+    category: edit.category ?? item.category, urgency: edit.urgency ?? item.urgency };
+}
+
+/** Keys of the suggestions the server already knows were rejected. */
+export function rejectedKeys(items: Suggestion[], rejectedIds: string[] | undefined): string[] {
+  const ids = new Set(rejectedIds ?? []);
+  return items.filter(item => ids.has(item.suggestion_id)).map(confirmationKey);
 }

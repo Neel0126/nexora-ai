@@ -24,7 +24,7 @@ class AdversarialTests(unittest.TestCase):
         for name, body in CASES:
             r = client.post("/api/v1/emails/review", json={"body": body})
             self.assertEqual(r.status_code, 200, name)
-            self.assertEqual(set(r.json()), {"summary", "suggestions", "method", "fallback_reason"}, name)
+            self.assertEqual(set(r.json()), {"summary", "suggestions", "method", "fallback_reason", "date_changes", "event", "rejected_ids"}, name)
         self.assertEqual(client.get("/api/v1/tasks").json(), [])
         self.assertEqual(other.get("/api/v1/tasks").json(), [])
 

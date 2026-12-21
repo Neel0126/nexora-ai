@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.insights import Category, Urgency
+
 EXAMPLE = """Hello Alex,
 The project review is scheduled for Friday.
 Please send the slides by Thursday.
@@ -44,6 +46,9 @@ class Email(StrictInput):
     # "tomorrow" resolve against these. Missing values mean now, in the default zone.
     received_at: str | None = Field(default=None, max_length=40)
     time_zone: str | None = Field(default=None, max_length=64)
+    # Who sent it, as the inbox shows it. Used only to name participants in an event preview, never stored.
+    sender: str | None = Field(default=None, max_length=200)
+    subject: str | None = Field(default=None, max_length=200)
 
     @field_validator("received_at")
     @classmethod
@@ -82,6 +87,36 @@ class Suggestion(Candidate):
     suggestion_id: SourceId
     # Resolved from deadline_text only when the phrase is clear. None means the user must confirm it.
     due_date: DueDate | None = None
+    # Labels suggested by local rules. The person can change both before or after adding the task.
+    category: Category = "uncertain"
+    urgency: Urgency = "uncertain"
+
+
+class DateChange(BaseModel):
+    """A definite change of date found in a later email. Nothing is changed until the person accepts it."""
+
+    suggestion_id: SourceId
+    task_id: str
+    task_title: str
+    current_deadline_text: str | None
+    current_due_date: DueDate | None
+    task_source_sentence: Sentence | None
+    proposed_deadline_text: str
+    proposed_due_date: DueDate | None
+    source_sentence: Sentence
+
+
+class EventPreview(BaseModel):
+    """What an email says about a meeting. A preview only: nothing is added to any calendar."""
+
+    title: str
+    date: DueDate | None = None
+    start_time: str | None = None  # HH:MM as written, in the time zone the email names or the user's
+    end_time: str | None = None
+    time_text: str
+    location: str | None = None
+    participants: list[str] = Field(default_factory=list)
+    source_sentence: Sentence
 
 
 class Review(StrictInput):
@@ -90,3 +125,8 @@ class Review(StrictInput):
     method: SourceId
     # Set when an external provider was configured but local rules produced this review.
     fallback_reason: FallbackReason | None = None
+    # Definite date changes for tasks already saved, an event the email describes, and suggestions the person
+    # rejected earlier. All three are empty for an ordinary email.
+    date_changes: list[DateChange] = Field(default_factory=list)
+    event: EventPreview | None = None
+    rejected_ids: list[str] = Field(default_factory=list)

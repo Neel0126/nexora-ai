@@ -2,6 +2,8 @@ import { Button } from "../components/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ListChecks, LoaderCircle, LockKeyhole, Mail, MousePointerClick, Pencil, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { SuggestionList } from "../components/SuggestionList";
+import { DateChangeCard } from "../components/DateChangeCard";
+import { EventPreviewCard } from "../components/EventPreviewCard";
 import { useEmailReview } from "../hooks/useEmailReview";
 import { InboxList } from "../components/InboxList";
 import { MailReader } from "../components/MailReader";
@@ -37,6 +39,8 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
   const [saving, setSaving] = useState(false);
   const messageId = useRef<string | undefined>(undefined);
   const receivedAt = useRef<string | undefined>(undefined);
+  const sender = useRef<string | undefined>(undefined);
+  const subject = useRef<string | undefined>(undefined);
   const editor = useRef<HTMLTextAreaElement>(null);
   const results = useRef<HTMLElement>(null);
   const { review, loading, error, analyze, reset } = useEmailReview("", () => getExternalAiConsent(user?.id));
@@ -87,10 +91,12 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
       reset();
       messageId.current = message.id;
       receivedAt.current = message.received_at;
+      sender.current = message.sender;
+      subject.current = message.subject;
       setSelectedId(message.id);
       setPasting(false);
       setBody(message.body);
-      void analyze(message.body, message.id, "email", message.received_at);
+      void analyze(message.body, message.id, "email", message.received_at, message.sender, message.subject);
     } catch (err) {
       if (err instanceof GmailReconnectError) setNeedsReconnect(true);
       setInboxError(err instanceof Error ? err.message : "Could not open that message.");
@@ -103,6 +109,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
     setInboxError(null);
     messageId.current = undefined;
     receivedAt.current = undefined;
+    sender.current = subject.current = undefined;
     setBody("");
     setPasting(true);
   }
@@ -113,6 +120,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
     setSelectedId(null);
     messageId.current = undefined;
     receivedAt.current = undefined;
+    sender.current = subject.current = undefined;
     setPasting(true);
   }
 
@@ -121,12 +129,14 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
     setSelectedId(null);
     if (!text.trim()) messageId.current = undefined;
     receivedAt.current = undefined;  // edited text is no longer the message that arrived
+    sender.current = subject.current = undefined;
     setPasting(true);
     setBody(text);
   }
 
   function submit() {
-    void analyze(body, messageId.current, messageId.current && receivedAt.current ? "email" : undefined, receivedAt.current);
+    void analyze(body, messageId.current, messageId.current && receivedAt.current ? "email" : undefined, receivedAt.current,
+      sender.current, subject.current);
     if (window.matchMedia("(max-width: 739px)").matches) {
       results.current?.scrollIntoView({ block: "start" });
     }
@@ -231,8 +241,10 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
                 <p>{review.summary}</p>
               </div>
             )}
+            {review?.event && <EventPreviewCard event={review.event} />}
+            {review?.date_changes?.map(change => <DateChangeCard key={change.suggestion_id} change={change} />)}
             {review && review.suggestions.length > 0 ? (
-              <SuggestionList suggestions={review.suggestions} onViewTasks={onViewTasks}
+              <SuggestionList suggestions={review.suggestions} rejectedIds={review.rejected_ids} onViewTasks={onViewTasks}
                 reviewing={loading} saving={saving} setSaving={setSaving} />
             ) : (
               <>
@@ -240,7 +252,7 @@ export function EmailReviewPage({ onViewTasks, openMessageId, onMessageOpened, a
                 <div className="empty">
                   {loading ? <LoaderCircle className="animate-spin" /> : <ListChecks />}
                   <h3>{error ? "Couldn’t analyze email" : loading ? "Analyzing email…" :
-                    review ? "No requests found" : "Ready for your email"}</h3>
+                    review ? (review.date_changes?.length || review.event ? "No new tasks" : "No requests found") : "Ready for your email"}</h3>
                   <p>{error ?? (loading ? "Looking for requests and deadlines." : review ?
                     (selectedId
                       ? "This message does not ask you to do anything, so there is nothing to suggest."

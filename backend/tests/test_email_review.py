@@ -46,7 +46,7 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(post(invalid).status_code, 422)
 
     def test_strict_request(self):
-        for payload in [{}, {"body": None}, {"body": "Hi", "sender": "Alex"}]:
+        for payload in [{}, {"body": None}, {"body": "Hi", "unknown": "Alex"}]:
             self.assertEqual(client.post("/api/v1/emails/review", json=payload).status_code, 422)
 
     def test_bullets_and_negation(self):
@@ -60,4 +60,6 @@ class ReviewTests(unittest.TestCase):
             "deadline_text": "before Tuesday",
             "source_sentence": "- Book the room before Tuesday.",
             "due_date": "2026-12-22",
+            "category": "uncertain",
+            "urgency": "medium",
         }])

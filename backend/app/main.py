@@ -25,6 +25,7 @@ from app.database.mongodb import build_state_store, build_task_repository
 from app.integrations.fake_inbox import FakeInbox
 from app.integrations.google_auth import GoogleOAuthClient
 from app.schemas.email import Review
+from app.services.audit import AuditLog, RejectionStore
 
 
 class ErrorResponse(BaseModel):
@@ -61,6 +62,8 @@ def create_app(settings: Settings | None = None, check_production: bool | None =
     application.state.sessions = SessionStore(settings.session_ttl_hours, state_store)
     application.state.google_oauth = GoogleOAuthClient()
     application.state.inbox = FakeInbox()
+    application.state.audit = AuditLog()
+    application.state.rejections = RejectionStore()
     key = settings.token_encryption_key or (Fernet.generate_key().decode() if settings.is_development else "")
     # Tokens are saved only with a configured key. A key made up at start could not decrypt them later.
     application.state.tokens = TokenStore(key, state_store if settings.token_encryption_key else None)

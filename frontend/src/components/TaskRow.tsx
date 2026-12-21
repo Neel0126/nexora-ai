@@ -3,9 +3,11 @@ import { ChevronDown, ExternalLink, Pencil, Trash2 } from "lucide-react";
 import { Button, IconButton } from "./ui";
 import { Deadline } from "./SuggestionList";
 import { TaskSchedule } from "./TaskSchedule";
+import { LabelBadges } from "./LabelBadges";
+import { StepsPanel } from "./StepsPanel";
 import { apiClient } from "../services/api";
 import { editProblem, type Edit } from "../services/review";
-import type { CalendarWriteStatus, FreeSlot, TaskItem } from "../types";
+import type { CalendarWriteStatus, Category, FreeSlot, TaskItem, Urgency } from "../types";
 
 interface TaskRowProps {
   task: TaskItem;
@@ -53,6 +55,19 @@ export function TaskRow({ task, busy, onToggle, onSaved, onDeleted, onOpenMessag
     }
   }
 
+  async function saveLabels(change: { category?: Category; urgency?: Urgency }) {
+    if (working) return;
+    setWorking(true);
+    setError(null);
+    try {
+      onSaved(await apiClient.updateTask(task.id, change));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the label. Try again.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
   async function remove() {
     if (working) return;
     setWorking(true);
@@ -84,6 +99,10 @@ export function TaskRow({ task, busy, onToggle, onSaved, onDeleted, onOpenMessag
           </IconButton>
         )}
       </div>
+      <div className="ml-8 mt-2">
+        <LabelBadges title={task.title} category={task.category} urgency={task.urgency} disabled={disabled}
+          onChange={change => void saveLabels(change)} />
+      </div>
       {source && task.source_sentence && (
         <div className="ml-8 mt-3 text-sm text-muted">
           <blockquote>“{task.source_sentence}”</blockquote>
@@ -98,6 +117,7 @@ export function TaskRow({ task, busy, onToggle, onSaved, onDeleted, onOpenMessag
         <TaskSchedule task={task} slots={scheduling.slots} calendar={scheduling.calendar} disabled={busy || working}
           onChanged={onSaved} onOpenSettings={scheduling.onOpenSettings} />
       )}
+      {!task.completed && mode === "view" && <StepsPanel task={task} disabled={busy || working} onSaved={onSaved} />}
       {mode === "edit" && (
         <div className="ml-8 mt-3 flex flex-col gap-2">
           <label className="text-xs text-muted flex flex-col gap-1">Task title

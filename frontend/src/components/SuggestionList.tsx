@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, ListChecks, Pencil, Plus, Undo2, X } from "lucide-react";
 import { Button, IconButton } from "./ui";
-import { applyEdit, confirmationKey, editProblem, saveSelected, selection, type Edit } from "../services/review";
+import { applyEdit, confirmationKey, editProblem, rejectedKeys, saveSelected, selection, type Edit } from "../services/review";
+import { LabelBadges } from "./LabelBadges";
 import { formatDueDate } from "../services/dates";
 import { apiClient } from "../services/api";
 import { useAppStore } from "../store/appStore";
@@ -9,6 +10,8 @@ import type { Suggestion, TaskItem } from "../types";
 
 interface SuggestionListProps {
   suggestions: Suggestion[];
+  /** Suggestions the person rejected earlier. They start out rejected. */
+  rejectedIds?: string[];
   onViewTasks: () => void;
   saving: boolean;
   reviewing: boolean;
@@ -71,6 +74,8 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
               {edit && !saved && <span className="text-xs text-muted">Edited</span>}
               {saved && <span className="text-xs text-emerald-700">Added</span>}
             </span>
+            {!saved && <LabelBadges title={shown.title} category={edit?.category ?? item.category}
+              urgency={edit?.urgency ?? item.urgency} disabled={disabled} onChange={change => onEdit({ ...draft, ...change })} />}
           </span>
         </label>
         {!saved && (
@@ -108,13 +113,18 @@ function SuggestionRow({ item, checked, saved, savedTask, rejected, edit, disabl
   );
 }
 
-export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, setSaving }: SuggestionListProps) {
+export function SuggestionList({ suggestions, rejectedIds, onViewTasks, saving, reviewing, setSaving }: SuggestionListProps) {
   const { tasks, putTask } = useAppStore();
   const submitting = useRef(false);
   const [excluded, setExcluded] = useState<string[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [error, setError] = useState<string | null>(null);
+  // Rejections made earlier, on this email or another device, come back as rejected.
+  useEffect(() => {
+    const known = rejectedKeys(suggestions, rejectedIds);
+    if (known.length) setRejected(current => [...new Set([...current, ...known])]);
+  }, [suggestions, rejectedIds]);
   const { saved, available, selected } = selection(suggestions, tasks, [...excluded, ...rejected]);
   const savedTasks = new Map(tasks.map(task => [confirmationKey(task), task]));
   const open = available.filter(item => !rejected.includes(confirmationKey(item)));
@@ -124,6 +134,29 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
     const edit = edits[confirmationKey(item)];
     return !!edit && editProblem(edit) !== null;
   });
+
+  // The rejection is saved on the server, so it survives a reload and keeps the task out of the day's plan.
+  async function rejectItem(item: Suggestion, key: string) {
+    setError(null);
+    setRejected(current => [...current, key]);
+    try {
+      await apiClient.rejectSuggestion(item);
+    } catch {
+      setRejected(current => current.filter(s => s !== key));
+      setError("Couldn’t reject “" + item.title + "”. Try again.");
+    }
+  }
+
+  async function undoReject(item: Suggestion, key: string) {
+    setError(null);
+    setRejected(current => current.filter(s => s !== key));
+    try {
+      await apiClient.unrejectSuggestion(item);
+    } catch {
+      setRejected(current => [...current, key]);
+      setError("Couldn’t undo the rejection of “" + item.title + "”. Try again.");
+    }
+  }
 
   async function confirm() {
     if (submitting.current || reviewing || !selected.length) return;
@@ -163,8 +196,8 @@ export function SuggestionList({ suggestions, onViewTasks, saving, reviewing, se
             rejected={rejected.includes(key)} edit={edits[key]} disabled={saving}
             onChange={() => setExcluded(checked ? [...excluded, key] : excluded.filter(s => s !== key))}
             onEdit={edit => setEdits(current => ({ ...current, [key]: edit }))}
-            onReject={() => setRejected(current => [...current, key])}
-            onUndo={() => setRejected(current => current.filter(s => s !== key))} />;
+            onReject={() => void rejectItem(item, key)}
+            onUndo={() => void undoReject(item, key)} />;
         })}
       </ul>
       {error && <p role="alert" className="text-sm text-red-700 mb-3">{error}</p>}

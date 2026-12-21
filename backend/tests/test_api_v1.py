@@ -49,6 +49,8 @@ class ApiV1SmokeTests(unittest.TestCase):
             "deadline_text": "by tomorrow",
             "source_sentence": "Could you please send the folder by tomorrow?",
             "due_date": "2026-12-19",  # received Friday evening, so tomorrow is Saturday
+            "category": "uncertain",
+            "urgency": "high",
         })
         task = self.client.post("/api/v1/tasks", json=suggestion)
         self.assertEqual(task.status_code, 201)

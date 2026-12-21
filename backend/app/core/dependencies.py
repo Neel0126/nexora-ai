@@ -26,6 +26,7 @@ from app.integrations.google_calendar_write import GoogleCalendarWriter, SampleC
 from app.repositories.task_repository import TaskRepository
 from app.services.briefing_service import BriefingService
 from app.services.email_service import EmailReviewService
+from app.services.audit import AuditLog, RejectionStore
 from app.services.task_service import TaskService
 
 LOOPBACK = {"127.0.0.1", "::1", "testclient"}
@@ -144,5 +145,15 @@ def get_task_service(repository: TaskRepository = Depends(get_task_repository)) 
     return TaskService(repository)
 
 
-def get_briefing_service(task_service: TaskService = Depends(get_task_service)) -> BriefingService:
-    return BriefingService(task_service)
+def get_audit(request: Request) -> AuditLog:
+    return request.app.state.audit
+
+
+def get_rejections(request: Request) -> RejectionStore:
+    return request.app.state.rejections
+
+
+def get_briefing_service(
+    request: Request, task_service: TaskService = Depends(get_task_service),
+) -> BriefingService:
+    return BriefingService(task_service, request.app.state.rejections)
